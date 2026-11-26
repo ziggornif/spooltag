@@ -61,9 +61,16 @@ Source : `data/main_fields.yaml` et `data/aux_fields.yaml` de [openprinttag-spec
 ## Questions ouvertes
 
 1. **API de la base** : les JSON de `database.openprinttag.org/api/` sont-ils un contrat stable ou un détail interne du site ? À vérifier, voire à demander à l'org. Sinon : conversion des YAML au build.
+   - **Tranché (26/11/2026)** : ce sont des prérendus de la SPA de l'éditeur (`ui-editor/scripts/prerender-api.ts`), sans garantie de stabilité. spooltag convertit les YAML en SQLite (`tools/db-snapshot`), embarque le résultat dans l'APK et le republie chaque jour en release GitHub `db-snapshot`, que l'appli synchronise.
 2. **Protection des tags Prusament d'usine** : quel `write_protection` sur les bobines Prusament ? À lire sur un vrai tag. Ça détermine si le scénario « tag Prusament réutilisé sur une bobine Sunlu » est possible.
+   - **Réponse (26/11/2026)** : tag d'une bobine PETG Prusa Orange (ICODE SLIX2) : `write_protection` absent (donc `no`), aucun bloc verrouillé. Réutilisable directement, sans mot de passe. À reconfirmer sur d'autres séries. Le format du mot de passe des bobines `protect_page_unlockable` reste inconnu faute de tag protégé.
 3. **Antenne NFC du Fairphone 6** : la lecture et l'écriture NFC-V sont-elles fiables à la portée d'un tag sur bobine ? À tester tôt.
+   - **Réponse partielle (26/11/2026)** : lecture fiable en approche simple. L'écriture reste à tester. Les tags Prusament portant un lien `3dtag.org`, Android ouvre l'appli Prusa si spooltag n'est pas en mode lecture : spooltag garde le mode lecture actif au premier plan.
 4. **Licence** : non choisie (la spec et la base sont sous MIT ; MIT ou Apache-2.0 faciliteraient une reprise par l'org).
+   - **Tranché (26/11/2026)** : MIT.
 5. **Distribution** : F-Droid, Play Store, APK sur les releases GitHub ? Non décidé.
+   - **Tranché (26/11/2026)** : APK signé sur les releases GitHub pour la v1. Aucune dépendance propriétaire, pour garder F-Droid possible plus tard.
 6. **Licence de dector/openprinttag-mobile** : à vérifier avant de s'inspirer de son code.
+   - **Vérifié (26/11/2026)** : MIT. Son encodeur n'étant pas vérifié contre les vecteurs, le format n'en est pas repris.
 7. **Version minimale d'Android** : non fixée.
+   - **Tranché (26/11/2026)** : Android 10 (API 29) ; compilation sur API 37.2.
