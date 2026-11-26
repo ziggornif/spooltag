@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - License: **MIT** (owner decision 2026-11-26). Copyright holder: spooltag contributors.
-- `minSdk = 29` (Android 10), `targetSdk`/`compileSdk` = latest stable (owner decision).
+- `minSdk = 29` (Android 10) (owner decision). `compileSdk` = API 37.2, the latest stable platform installed (`platforms/android-37.2`): AGP DSL `compileSdk { version = release(37) { minorApiLevel = 2 } }`. `targetSdk = 37`. Do not download other platforms.
+- Local toolchain (checked 2026-11-26): `ANDROID_HOME=~/Library/Android/sdk`, build-tools 37.0.0, platform-tools 37.0.3, cmdline-tools 23.0, JDK 21 for Gradle, JDK 17 available for the toolchain. No device/emulator: all automated tests run on JVM/Robolectric.
 - Distribution: signed APK attached to GitHub Releases by CI (owner decision). No proprietary dependency (no Google Play Services, Firebase, analytics) so F-Droid stays possible later.
 - Database source: spooltag-owned SQLite snapshot built from the database YAML; app embeds one at build and syncs from `https://github.com/ziggornif/spooltag/releases/download/db-snapshot/` (owner decision). The `database.openprinttag.org/api/*.json` files are SPA prerenders, not a contract: never call them.
 - Package / applicationId: `io.github.ziggornif.spooltag`.
