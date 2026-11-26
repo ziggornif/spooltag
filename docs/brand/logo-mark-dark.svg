@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="spooltag">
+  <circle cx="38" cy="50" r="28" fill="none" stroke="#F5F4F0" stroke-width="6"/>
+  <circle cx="38" cy="50" r="18" fill="none" stroke="#11A89A" stroke-width="12"/>
+  <circle cx="38" cy="50" r="6" fill="#F5F4F0"/>
+  <path d="M70.8 27.1 A40 40 0 0 1 70.8 72.9" fill="none" stroke="#11A89A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M79 21.3 A50 50 0 0 1 79 78.7" fill="none" stroke="#11A89A" stroke-width="6" stroke-linecap="round"/>
+</svg>
