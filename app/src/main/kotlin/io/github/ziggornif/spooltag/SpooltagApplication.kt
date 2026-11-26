@@ -6,6 +6,7 @@ import io.github.ziggornif.spooltag.data.SyncWorker
 
 class SpooltagApplication : Application() {
     val databaseHolder by lazy { DatabaseHolder(this) }
+    val container by lazy { AppContainer(databaseHolder) }
 
     override fun onCreate() {
         super.onCreate()

@@ -39,6 +39,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 kotlin {
@@ -50,12 +53,17 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
+    implementation(libs.navigation.compose)
     implementation(libs.coroutines.core)
     implementation(libs.okhttp)
     implementation(libs.work.runtime)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.mockwebserver)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.coroutines.test)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
 
 abstract class GenerateMaterialsDb @Inject constructor(
