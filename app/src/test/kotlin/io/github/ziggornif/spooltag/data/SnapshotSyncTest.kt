@@ -43,7 +43,7 @@ class SnapshotSyncTest : SnapshotFixture() {
         enqueueDownload(bytes)
         assertEquals(SyncOutcome.Updated, runSync())
         assertEquals("new-hash", holder.info().dataHash)
-        DatabaseHolder(context, ::fixtureStream).use { assertEquals("new-hash", it.info().dataHash) }
+        DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream).use { assertEquals("new-hash", it.info().dataHash) }
         assertSearchWorks()
     }
 

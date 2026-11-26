@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.data
 
+import android.database.sqlite.SQLiteDatabase
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -21,6 +23,36 @@ class MaterialRepositoryTest : SnapshotFixture() {
         assertTrue(repository.materials("sunlu", "asa jet").isEmpty())
         assertTrue(repository.materials(null, "+++").isEmpty())
         assertEquals("spooltag-generic", repository.brands("generique").single().slug)
+    }
+
+    @Test fun bundledAssetNotCopiedOnSecondStart() {
+        var assetOpens = 0
+        repeat(2) {
+            DatabaseHolder(context, ::fixtureBuiltAt) {
+                assetOpens++
+                fixtureStream()
+            }.use { database ->
+                assertEquals(ASA, MaterialRepository(database).materials(null, "asa jet").single().slug)
+            }
+            assertEquals(1, assetOpens)
+        }
+    }
+
+    @Test fun corruptInstalledDbFallsBackToBundled() {
+        File(context.filesDir, "materials.db").writeText("not a SQLite database")
+        assertEquals(ASA, repository.materials(null, "asa jet").single().slug)
+    }
+
+    @Test fun incompatibleInstalledDbFallsBackToBundled() {
+        holder.info()
+        holder.close()
+        SQLiteDatabase.openDatabase(
+            File(context.filesDir, "materials.db").path,
+            null,
+            SQLiteDatabase.OPEN_READWRITE,
+        ).use { it.version = 2 }
+        assertEquals(ASA, repository.materials(null, "asa jet").single().slug)
+        assertEquals(SNAPSHOT_SCHEMA_VERSION, holder.db.version)
     }
 
     @Test fun genericFirstWhenEmptyQuery() {

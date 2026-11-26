@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import org.gradle.api.attributes.Usage
 import org.gradle.process.ExecOperations
 import javax.inject.Inject
@@ -84,6 +85,7 @@ abstract class GenerateMaterialsDb @Inject constructor(
 
     @TaskAction
     fun generate() {
+        val manifest = temporaryDir.resolve("snapshot.json")
         execOperations.javaexec {
             executable = launcher.get().executablePath.asFile.absolutePath
             classpath = builderClasspath
@@ -92,8 +94,11 @@ abstract class GenerateMaterialsDb @Inject constructor(
                 "--db", databaseDir.get().asFile.absolutePath,
                 "--spec", specDir.get().asFile.absolutePath,
                 "--out", assetsDir.file("materials.db").get().asFile.absolutePath,
+                "--manifest-out", manifest.absolutePath,
             )
         }
+        val metadata = JsonSlurper().parse(manifest) as Map<*, *>
+        assetsDir.file("materials.built_at").get().asFile.writeText(metadata["built_at"] as String)
     }
 }
 

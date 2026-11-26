@@ -2,6 +2,8 @@ package io.github.ziggornif.spooltag.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import kotlinx.coroutines.sync.Mutex
 import java.io.Closeable
 import java.io.File
@@ -10,17 +12,28 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.time.Instant
+import java.time.format.DateTimeParseException
 
 internal const val SNAPSHOT_SCHEMA_VERSION = 1
 private const val DATABASE_NAME = "materials.db"
+private const val BUILT_AT_ASSET = "materials.built_at"
 
 data class SnapshotInfo(val builtAt: Instant, val dataHash: String, val materialCount: Int)
 
 class DatabaseHolder internal constructor(
     context: Context,
+    private val bundledBuiltAt: () -> Instant,
     private val openAsset: () -> InputStream,
 ) : Closeable {
-    constructor(context: Context) : this(context, { context.applicationContext.assets.open(DATABASE_NAME) })
+    constructor(context: Context) : this(
+        context,
+        {
+            context.applicationContext.assets.open(BUILT_AT_ASSET).bufferedReader().use {
+                Instant.parse(it.readText().trim())
+            }
+        },
+        { context.applicationContext.assets.open(DATABASE_NAME) },
+    )
 
     internal val context: Context = context.applicationContext
     internal val syncMutex = Mutex()
@@ -51,25 +64,35 @@ class DatabaseHolder internal constructor(
     }
 
     private fun installAssetIfNeeded(): SQLiteDatabase {
+        if (installed.isFile) openCurrentIfRecent(bundledBuiltAt())?.let { return it }
+
         val staged = File.createTempFile("bundled-", ".db", context.filesDir)
         try {
             openAsset().use { input -> staged.outputStream().use { input.copyTo(it) } }
-            val bundled = open(staged).use { it.snapshotInfo() }
-            if (installed.isFile) {
-                val local = open(installed)
-                try {
-                    if (local.snapshotInfo().builtAt >= bundled.builtAt) return local
-                } catch (failure: Exception) {
-                    local.close()
-                    throw failure
-                }
-                local.close()
-            }
+            open(staged).use { it.snapshotInfo() }
             replace(staged)
             return checkNotNull(database)
         } finally {
             staged.delete()
         }
+    }
+
+    private fun openCurrentIfRecent(builtAt: Instant): SQLiteDatabase? {
+        var local: SQLiteDatabase? = null
+        try {
+            val candidate = open(installed).also { local = it }
+            if (candidate.snapshotInfo().builtAt >= builtAt) {
+                local = null
+                return candidate
+            }
+        } catch (failure: SQLiteException) {
+            Log.w("DatabaseHolder", "Reinstalling unreadable snapshot", failure)
+        } catch (failure: InvalidSnapshotException) {
+            Log.w("DatabaseHolder", "Reinstalling invalid snapshot", failure)
+        } finally {
+            local?.close()
+        }
+        return null
     }
 
     private fun replace(staged: File) {
@@ -108,8 +131,11 @@ class DatabaseHolder internal constructor(
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
 }
 
+private class InvalidSnapshotException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 private fun SQLiteDatabase.snapshotInfo(): SnapshotInfo {
-    require(version == SNAPSHOT_SCHEMA_VERSION) { "Unsupported SQLite schema version $version" }
+    val schema = version
+    if (schema != SNAPSHOT_SCHEMA_VERSION) throw InvalidSnapshotException("Unsupported SQLite schema version $schema")
     val metadata = rawQuery("SELECT key, value FROM meta WHERE key IN ('built_at', 'data_hash')", null).use {
         buildMap { while (it.moveToNext()) put(it.getString(0), it.getString(1)) }
     }
@@ -117,9 +143,12 @@ private fun SQLiteDatabase.snapshotInfo(): SnapshotInfo {
         check(it.moveToFirst())
         it.getInt(0)
     }
-    return SnapshotInfo(
-        Instant.parse(metadata.getValue("built_at")),
-        metadata.getValue("data_hash").also { require(it.isNotBlank()) },
-        count,
-    )
+    val builtAt = try {
+        Instant.parse(metadata["built_at"] ?: throw InvalidSnapshotException("Missing snapshot built_at"))
+    } catch (failure: DateTimeParseException) {
+        throw InvalidSnapshotException("Invalid snapshot built_at", failure)
+    }
+    val hash = metadata["data_hash"]?.takeIf { it.isNotBlank() }
+        ?: throw InvalidSnapshotException("Missing snapshot data_hash")
+    return SnapshotInfo(builtAt, hash, count)
 }
