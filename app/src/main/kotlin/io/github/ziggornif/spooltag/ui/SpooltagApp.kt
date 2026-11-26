@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -21,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.data.SnapshotSync
 import io.github.ziggornif.spooltag.ui.nfc.ScanScreen
@@ -79,7 +81,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                             "tag" -> "Contenu du tag"
                             "settings" -> "Réglages"
                             "debug" -> "Lecture brute (debug)"
-                            else -> "spooltag"
+                            else -> stringResource(R.string.app_name)
                         })
                     },
                     navigationIcon = {

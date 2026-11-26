@@ -1,14 +1,14 @@
-<img src="docs/brand/logo-mark.svg" width="64" height="64" alt="spooltag logo">
+<img src="docs/brand/logo-mark.svg" width="64" height="64" alt="SpoolTag logo">
 
-# spooltag
+# SpoolTag
 
-spooltag is a native Android app for writing, reading, updating, and reusing OpenPrintTag NFC tags on filament spools. Search the material library by brand or filament, review the prefilled fields, and write a tag. You can also update the consumed weight and other spool tracking fields on an existing tag.
+SpoolTag is a native Android app for writing, reading, updating, and reusing OpenPrintTag NFC tags on filament spools. Search the material library by brand or filament, review the prefilled fields, and write a tag. You can also update the consumed weight and other spool tracking fields on an existing tag.
 
 **Status:** v1 feature implementation is complete. Hardware acceptance is in progress. The app uses French labels and requires Android 10 or later. Follow the [acceptance checklist](docs/acceptance.md) for the Fairphone 6 and Prusa Core One+.
 
 ## Supported tags
 
-Use NFC-V (ISO 15693) tags. ICODE SLIX2 (320 bytes) is recommended. NFC-A NTAG chips such as NTAG215 and NTAG216 use a different protocol and memory layout. spooltag uses Android's NFC-V transport and the OpenPrintTag NFC-V layout, so these NFC-A chips are unsupported.
+Use NFC-V (ISO 15693) tags. ICODE SLIX2 (320 bytes) is recommended. NFC-A NTAG chips such as NTAG215 and NTAG216 use a different protocol and memory layout. SpoolTag uses Android's NFC-V transport and the OpenPrintTag NFC-V layout, so these NFC-A chips are unsupported.
 
 ## Material library and updates
 
@@ -46,6 +46,6 @@ Screenshots will be added after on-device acceptance.
 
 ## License and credits
 
-spooltag is released under the [MIT License](LICENSE).
+SpoolTag is released under the [MIT License](LICENSE).
 
 The tag format and test vectors come from the [OpenPrintTag specification](https://github.com/OpenPrintTag/openprinttag-specification). The material data comes from the [OpenPrintTag database](https://github.com/OpenPrintTag/openprinttag-database). [dector/openprinttag-mobile](https://github.com/dector/openprinttag-mobile) is prior art.

@@ -1,4 +1,4 @@
-# spooltag v1 acceptance
+# SpoolTag v1 acceptance
 
 Use a Fairphone 6 with NFC enabled and a Prusa Core One+ with its OpenPrintTag reader. Use a blank ICODE SLIX2 and the factory tag from the Prusament PETG Prusa Orange spool. Run the offline check before connecting a fresh installation to the network. Run the auxiliary update before reusing the factory tag.
 
@@ -34,7 +34,7 @@ Irreversible and password-protected samples are still needed. Use a baseline **L
 
 ## Offline library and snapshot refresh
 
-- [ ] Install without launching spooltag, enable airplane mode, then open it for the first time. Use **Écrire une bobine** → **Rechercher une marque ou un matériau**, search for Prusament and select a result. **Expected** — Results appear offline and selecting one pre-fills **Vérifier la bobine**.
+- [ ] Install without launching SpoolTag, enable airplane mode, then open it for the first time. Use **Écrire une bobine** → **Rechercher une marque ou un matériau**, search for Prusament and select a result. **Expected** — Results appear offline and selecting one pre-fills **Vérifier la bobine**.
 - [ ] After the repository is public and a newer, changed `db-snapshot` is available, use an installation with the older embedded snapshot. Record the date and material count in **Réglages**, restore connectivity, tap **Rafraîchir la base**, and look up a material added or changed in the published snapshot. **Expected** — **Base mise à jour** appears, the displayed snapshot date reflects the new build, and the library shows the published change. A second refresh with the same snapshot shows **Base déjà à jour**.
 
 ## Public repository

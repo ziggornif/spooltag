@@ -16,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.BuildConfig
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.SyncOutcome
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -49,7 +51,7 @@ internal fun SettingsScreen(model: SettingsViewModel) {
         Button(enabled = state.info != null && !state.refreshing, onClick = { scope.launch { model.refresh() } }) {
             Text(if (state.refreshing) "Actualisation…" else "Rafraîchir la base")
         }
-        Text("spooltag ${BuildConfig.VERSION_NAME}")
+        Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}")
         Text("Licence MIT")
         TextButton(onClick = { uriHandler.openUri("https://github.com/ziggornif/spooltag") }) {
             Text("Dépôt GitHub")

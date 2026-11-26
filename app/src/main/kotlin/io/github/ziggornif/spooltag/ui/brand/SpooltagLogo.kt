@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -18,8 +19,9 @@ import io.github.ziggornif.spooltag.R
 
 @Composable
 internal fun SpooltagLogo(modifier: Modifier = Modifier) {
+    val appName = stringResource(R.string.app_name)
     Row(
-        modifier = modifier.clearAndSetSemantics { contentDescription = "spooltag" },
+        modifier = modifier.clearAndSetSemantics { contentDescription = appName },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -28,7 +30,7 @@ internal fun SpooltagLogo(modifier: Modifier = Modifier) {
             modifier = Modifier.size(64.dp),
         )
         Text(
-            text = "spooltag",
+            text = appName,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.02).em,

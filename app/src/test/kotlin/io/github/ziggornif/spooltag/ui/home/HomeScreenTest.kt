@@ -18,6 +18,6 @@ class HomeScreenTest {
 
     @Test fun homeShowsLogo() {
         compose.setContent { MaterialTheme { HomeScreen {} } }
-        compose.onNodeWithContentDescription("spooltag").assertIsDisplayed()
+        compose.onNodeWithContentDescription("SpoolTag").assertIsDisplayed()
     }
 }
