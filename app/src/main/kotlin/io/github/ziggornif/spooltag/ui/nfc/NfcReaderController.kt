@@ -1,0 +1,119 @@
+package io.github.ziggornif.spooltag.ui.nfc
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.nfc.NfcAdapter
+import android.nfc.Tag
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+
+internal class NfcDiscoveryRouter<T> {
+    var consumer: ((T) -> Unit)? = null
+    fun dispatch(tag: T) { consumer?.invoke(tag) }
+}
+
+internal enum class NfcAvailability { ENABLED, OFF, UNAVAILABLE }
+
+internal class NfcReaderController(private val activity: ComponentActivity) {
+    private val adapter = NfcAdapter.getDefaultAdapter(activity)
+    val router = NfcDiscoveryRouter<Tag>()
+    var availability by mutableStateOf(readAvailability())
+        private set
+    private var token: Any? = null
+
+    private fun readAvailability() = when {
+        adapter == null -> NfcAvailability.UNAVAILABLE
+        adapter.isEnabled -> NfcAvailability.ENABLED
+        else -> NfcAvailability.OFF
+    }
+
+    private fun reconcile() {
+        availability = readAvailability()
+        val shouldEnable = availability == NfcAvailability.ENABLED &&
+            activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        if (!shouldEnable) {
+            disable()
+        } else if (token == null) {
+            val generation = Any()
+            token = generation
+            adapter?.enableReaderMode(activity, { tag ->
+                activity.runOnUiThread {
+                    if (token === generation) router.dispatch(tag)
+                }
+            }, NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
+                NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS, null)
+        }
+    }
+
+    private fun disable() {
+        if (token == null) return
+        token = null
+        adapter?.disableReaderMode(activity)
+    }
+
+    fun attach(): () -> Unit {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = reconcile()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> reconcile()
+                Lifecycle.Event.ON_PAUSE -> disable()
+                else -> Unit
+            }
+        }
+        ContextCompat.registerReceiver(activity, receiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED)
+        activity.lifecycle.addObserver(observer)
+        return {
+            activity.lifecycle.removeObserver(observer)
+            activity.unregisterReceiver(receiver)
+            disable()
+        }
+    }
+}
+
+@Composable
+internal fun NfcReaderController.ReceiveTags(active: Boolean, onTag: (Tag) -> Unit) {
+    val latest by rememberUpdatedState(onTag)
+    DisposableEffect(this, active) {
+        val receiver: (Tag) -> Unit = { latest(it) }
+        if (active) router.consumer = receiver
+        onDispose {
+            if (router.consumer === receiver) router.consumer = null
+        }
+    }
+}
+
+@Composable
+internal fun NfcAvailabilityBanner(availability: NfcAvailability) {
+    val context = LocalContext.current
+    when (availability) {
+        NfcAvailability.ENABLED -> Unit
+        NfcAvailability.UNAVAILABLE -> Text("NFC indisponible sur cet appareil")
+        NfcAvailability.OFF -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Le NFC est désactivé", Modifier.weight(1f))
+            TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }) {
+                Text("Réglages NFC")
+            }
+        }
+    }
+}

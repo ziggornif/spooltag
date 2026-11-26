@@ -58,7 +58,7 @@ internal fun FieldDef.display(value: FieldValue?): String = when (value) {
     null -> "—"
     is FieldValue.Str -> value.value
     is FieldValue.IntV -> value.value.toString()
-    is FieldValue.Num -> value.value.toBigDecimal().stripTrailingZeros().toPlainString()
+    is FieldValue.Num -> formatNumber(value.value)
     is FieldValue.Bool -> if (value.value) "Oui" else "Non"
     is FieldValue.EnumV -> enumText(value.value)
     is FieldValue.EnumArr -> value.values.joinToString(", ", transform = ::enumText)
@@ -145,7 +145,12 @@ private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, chang
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimestampEditor(value: FieldValue.Timestamp?, title: String, change: (FieldValue?) -> Unit) {
+internal fun TimestampEditor(
+    value: FieldValue.Timestamp?,
+    title: String,
+    clearable: Boolean = true,
+    change: (FieldValue?) -> Unit,
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
         Text(title)
@@ -153,7 +158,7 @@ private fun TimestampEditor(value: FieldValue.Timestamp?, title: String, change:
             OutlinedButton(onClick = { expanded = true }) {
                 Text(value?.let { dateFormat.format(Instant.ofEpochSecond(it.value)) } ?: "Choisir")
             }
-            if (value != null) TextButton(onClick = { change(null) }) { Text("Effacer") }
+            if (value != null && clearable) TextButton(onClick = { change(null) }) { Text("Effacer") }
         }
     }
     if (expanded) {

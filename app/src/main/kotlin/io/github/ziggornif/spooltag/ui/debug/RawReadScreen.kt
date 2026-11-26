@@ -2,8 +2,6 @@ package io.github.ziggornif.spooltag.ui.debug
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.nfc.NfcAdapter
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,8 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.nfc.TagSession
 import io.github.ziggornif.spooltag.nfc.UnsupportedTag
@@ -34,68 +29,52 @@ import io.github.ziggornif.spooltag.opt.section.DecodedSection
 import io.github.ziggornif.spooltag.opt.spec.FieldSet
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
-import java.util.concurrent.atomic.AtomicReference
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import io.github.ziggornif.spooltag.ui.nfc.NfcAvailabilityBanner
+import io.github.ziggornif.spooltag.ui.nfc.NfcReaderController
+import io.github.ziggornif.spooltag.ui.nfc.ReceiveTags
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun RawReadScreen(activity: ComponentActivity, onBack: () -> Unit) {
+internal fun RawReadScreen(
+    controller: NfcReaderController,
+    visible: Boolean,
+    isCurrent: () -> Boolean,
+    onBack: () -> Unit,
+) {
     BackHandler(onBack = onBack)
-    val adapter = remember(activity) { NfcAdapter.getDefaultAdapter(activity) }
-    val clipboard = remember(activity) { activity.getSystemService(ClipboardManager::class.java) }
+    val context = LocalContext.current
+    val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
+    val scope = rememberCoroutineScope()
     var dump by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Approchez un tag NFC-V") }
     var copied by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
 
-    DisposableEffect(activity, adapter) {
-        // A reader callback may finish after the activity pauses or the screen closes.
-        val active = AtomicReference<Any?>(null)
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    status = when {
-                        adapter == null -> "NFC indisponible sur cet appareil"
-                        !adapter.isEnabled -> "Activez le NFC dans les paramètres"
-                        else -> "Approchez un tag NFC-V"
-                    }
-                    if (adapter != null) {
-                        val token = Any()
-                        active.set(token)
-                        adapter.enableReaderMode(activity, { tag ->
-                            if (active.get() == token) {
-                                val result = runCatching {
-                                    val transport = tag.toTransportOrNull()
-                                        ?: throw UnsupportedTag(tag.techList.toList())
-                                    transport.use {
-                                        val config = SpecConfig.bundled()
-                                        formatDump(TagSession(it, config).readForDiagnostics(), config)
-                                    }
-                                }
-                                activity.runOnUiThread {
-                                    if (active.get() == token) {
-                                        result.onSuccess {
-                                            dump = it
-                                            status = "Tag lu"
-                                            copied = false
-                                        }.onFailure {
-                                            dump = null
-                                            status = it.message ?: "Lecture impossible"
-                                            copied = false
-                                        }
-                                    }
-                                }
+    controller.ReceiveTags(visible) { tag ->
+        if (isCurrent() && !reading) {
+            reading = true
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val transport = tag.toTransportOrNull() ?: throw UnsupportedTag(tag.techList.toList())
+                            transport.use {
+                                val config = SpecConfig.bundled()
+                                formatDump(TagSession(it, config).readForDiagnostics(), config)
                             }
-                        }, NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, null)
+                        }
                     }
+                    dump = result.getOrNull()
+                    status = if (result.isSuccess) "Tag lu" else result.exceptionOrNull()?.message ?: "Lecture impossible"
+                    copied = false
+                } finally {
+                    reading = false
                 }
-                Lifecycle.Event.ON_PAUSE -> {
-                    if (active.getAndSet(null) != null) adapter?.disableReaderMode(activity)
-                }
-                else -> Unit
             }
-        }
-        activity.lifecycle.addObserver(observer)
-        onDispose {
-            activity.lifecycle.removeObserver(observer)
-            if (active.getAndSet(null) != null) adapter?.disableReaderMode(activity)
         }
     }
 
@@ -103,6 +82,7 @@ fun RawReadScreen(activity: ComponentActivity, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        NfcAvailabilityBanner(controller.availability)
         Text("Lecture brute")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onBack) { Text("Retour") }

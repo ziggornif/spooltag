@@ -26,7 +26,7 @@ class DraftScreenTest {
         compose.onAllNodesWithText("Modifier")[1].performClick()
         compose.onNodeWithText("Température buse max (°C)").performTextReplacement("230")
         compose.onNodeWithContentDescription("Modifié").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Base : 220").assertIsDisplayed()
+        compose.onNodeWithText("Base : 220 °C").assertIsDisplayed()
     }
 
     @Test fun oversizedDisablesWrite() {

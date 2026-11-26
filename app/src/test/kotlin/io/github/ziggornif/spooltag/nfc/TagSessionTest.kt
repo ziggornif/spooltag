@@ -115,6 +115,23 @@ class TagSessionTest {
         assertArrayEquals(error.targetImage, fake.memory)
     }
 
+    @Test fun discardPendingAllowsNewOperation() {
+        val fake = fake()
+        val uid = fake.uidLsbFirst.reversedArray()
+        fake.loseAfterWrites = 2
+        try {
+            assertThrows(IncompleteWrite::class.java) { session(fake).reuse(main, null) }
+            fake.loseAfterWrites = null
+            assertTrue(TagSession.hasPending(uid))
+            assertThrows(IncompleteWrite::class.java) { session(fake).updateAux(aux) }
+            TagSession.discardPending(uid)
+            assertFalse(TagSession.hasPending(uid))
+            session(fake).updateAux(aux)
+        } finally {
+            TagSession.discardPending(uid)
+        }
+    }
+
     @Test fun protectedReuseRetryPreservesTargetUuidAndRequiresPassword() {
         val fake = protectedTag(2)
         fake.loseAfterWrites = 3

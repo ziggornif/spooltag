@@ -2,8 +2,6 @@ package io.github.ziggornif.spooltag.ui
 
 import android.net.Uri
 import android.os.Build
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -24,6 +22,17 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.ziggornif.spooltag.SpooltagApplication
+import io.github.ziggornif.spooltag.data.SnapshotSync
+import io.github.ziggornif.spooltag.ui.nfc.ScanScreen
+import io.github.ziggornif.spooltag.ui.nfc.TagOperation
+import io.github.ziggornif.spooltag.ui.nfc.TagOperationViewModel
+import io.github.ziggornif.spooltag.ui.nfc.NfcReaderController
+import io.github.ziggornif.spooltag.ui.settings.SettingsScreen
+import io.github.ziggornif.spooltag.ui.settings.SettingsViewModel
+import io.github.ziggornif.spooltag.ui.tag.AuxEditScreen
+import io.github.ziggornif.spooltag.ui.tag.TagDetailsScreen
+import io.github.ziggornif.spooltag.ui.tag.TagFlow
+import okhttp3.OkHttpClient
 import io.github.ziggornif.spooltag.draft.TagDraft
 import io.github.ziggornif.spooltag.ui.debug.RawReadScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftScreen
@@ -35,13 +44,16 @@ import io.github.ziggornif.spooltag.ui.library.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}"
+private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}&reuse={reuse}"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpooltagApp() {
+internal fun SpooltagApp(reader: NfcReaderController) {
     val context = LocalContext.current
-    val container = (context.applicationContext as SpooltagApplication).container
+    val application = context.applicationContext as SpooltagApplication
+    val container = application.container
+    val tagFlow = viewModel { TagFlow() }
+    var scanBusy by remember { mutableStateOf(false) }
     val dark = isSystemInDarkTheme()
     val colors = when {
         Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context)
@@ -58,28 +70,35 @@ fun SpooltagApp() {
                 TopAppBar(
                     title = {
                         Text(when (route) {
-                            "library" -> "Bibliothèque"
+                            "library", "library/reuse" -> "Bibliothèque"
                             DRAFT_ROUTE -> "Vérifier la bobine"
                             "scan/write" -> "Écrire sur un tag"
                             "scan/read" -> "Lire un tag"
+                            "scan/reuse" -> "Réutiliser un tag"
+                            "scan/aux", "tag/aux" -> "Mettre à jour le suivi"
+                            "tag" -> "Contenu du tag"
                             "settings" -> "Réglages"
                             "debug" -> "Lecture brute (debug)"
                             else -> "spooltag"
                         })
                     },
                     navigationIcon = {
-                        if (route != "home") TextButton(onClick = { nav.navigateUp() }) { Text("Retour") }
+                        if (route != "home") {
+                            TextButton(enabled = !scanBusy, onClick = { nav.navigateUp() }) { Text("Retour") }
+                        }
                     },
                 )
             },
         ) { padding ->
             NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
                 composable("home") { HomeScreen { nav.navigate(it) } }
-                composable("library") {
-                    val model = viewModel { LibraryViewModel(container.materials) }
-                    LibraryScreen(model) { material, pkg ->
-                        val query = pkg?.let { "?package=${Uri.encode(it)}" }.orEmpty()
-                        nav.navigate("draft/${Uri.encode(material)}$query")
+                for (libraryRoute in listOf("library", "library/reuse")) {
+                    composable(libraryRoute) {
+                        val model = viewModel { LibraryViewModel(container.materials) }
+                        LibraryScreen(model) { material, pkg ->
+                            val query = pkg?.let { "&package=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("draft/${Uri.encode(material)}?reuse=${libraryRoute == "library/reuse"}$query")
+                        }
                     }
                 }
                 composable(
@@ -90,6 +109,10 @@ fun SpooltagApp() {
                             type = NavType.StringType
                             nullable = true
                             defaultValue = null
+                        },
+                        navArgument("reuse") {
+                            type = NavType.BoolType
+                            defaultValue = false
                         },
                     ),
                 ) { backStack ->
@@ -115,17 +138,78 @@ fun SpooltagApp() {
                             val model = viewModel { DraftViewModel(result.draft, container.spec) }
                             DraftScreen(model) {
                                 container.draftStore.set(it)
-                                nav.navigate("scan/write")
+                                nav.navigate(if (backStack.arguments?.getBoolean("reuse") == true) "scan/reuse" else "scan/write")
                             }
                         }
                     }
                 }
-                composable("debug") {
-                    val activity = LocalActivity.current as ComponentActivity
-                    RawReadScreen(activity, onBack = { nav.navigateUp() })
+                composable("debug") { backStack ->
+                    RawReadScreen(reader, visible = entry == backStack, isCurrent = { nav.currentBackStackEntry == backStack },
+                        onBack = { nav.navigateUp() })
                 }
-                listOf("scan/write", "scan/read", "settings").forEach { placeholder ->
-                    composable(placeholder) { CenteredText("Bientôt") }
+                for (operation in TagOperation.entries) {
+                    val scanRoute = "scan/${operation.name.lowercase()}"
+                    composable(scanRoute) { backStack ->
+                        val draft by container.draftStore.draft.collectAsState()
+                        val input = when (operation) {
+                            TagOperation.AUX -> tagFlow.auxPatch
+                            TagOperation.READ -> null
+                            else -> draft?.current
+                        }
+                        val expected = when (operation) {
+                            TagOperation.AUX -> tagFlow.details?.uidMsbFirst
+                            TagOperation.REUSE -> tagFlow.reuseUid
+                            else -> null
+                        }
+                        if ((operation != TagOperation.READ && input == null) ||
+                            (operation in setOf(TagOperation.AUX, TagOperation.REUSE) && expected == null)
+                        ) {
+                            CenteredText("Cette opération n’est plus disponible. Reviens à l’écran précédent.")
+                        } else {
+                            val model = viewModel { TagOperationViewModel(operation, container.spec, input, expected) }
+                            ScanScreen(
+                                model, reader, visible = entry == backStack,
+                                isCurrent = { nav.currentBackStackEntry == backStack },
+                                onRead = { content ->
+                                    tagFlow.details = content
+                                    nav.navigate("tag") { popUpTo("home") }
+                                },
+                                onReuse = { content ->
+                                    tagFlow.selectForReuse(content)
+                                    nav.navigate("scan/reuse") { popUpTo(scanRoute) { inclusive = true } }
+                                },
+                                onDone = { nav.popBackStack("home", false) },
+                                onReadAgain = { nav.navigate("scan/read") { popUpTo("home") } },
+                                onBusy = { scanBusy = it },
+                            )
+                        }
+                    }
+                }
+                composable("tag") {
+                    val details = tagFlow.details
+                    if (details == null) CenteredText("Relis le tag pour afficher son contenu.")
+                    else TagDetailsScreen(details, container.spec,
+                        onAux = { nav.navigate("tag/aux") },
+                        onReuse = {
+                            tagFlow.selectForReuse(details)
+                            nav.navigate("library/reuse")
+                        },
+                    )
+                }
+                composable("tag/aux") {
+                    val details = tagFlow.details
+                    if (details?.record?.aux == null) CenteredText("Zone auxiliaire indisponible")
+                    else AuxEditScreen(details, container.spec) { patch ->
+                        tagFlow.auxPatch = patch
+                        nav.navigate("scan/aux")
+                    }
+                }
+                composable("settings") {
+                    val model = viewModel {
+                        val sync = SnapshotSync(application.databaseHolder, OkHttpClient())
+                        SettingsViewModel(application.databaseHolder::info, sync::lastOutcome, sync::syncNow)
+                    }
+                    SettingsScreen(model)
                 }
             }
         }

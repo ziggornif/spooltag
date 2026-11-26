@@ -64,7 +64,7 @@ fun DraftScreen(viewModel: DraftViewModel, onWrite: (TagDraft) -> Unit) {
                                         .semantics { contentDescription = "Modifié" },
                                 )
                                 Text(
-                                    "Base : ${field.display(review.draft.baseline.values[name])}",
+                                    "Base : ${field.displayWithUnit(review.draft.baseline.values[name])}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

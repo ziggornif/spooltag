@@ -270,12 +270,21 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
         val blocks: Set<Int>,
     )
 
-    private companion object {
-        const val INSTANCE_UUID = "instance_uuid"
-        const val WRITE_PROTECTION = "write_protection"
+    companion object {
+        private const val INSTANCE_UUID = "instance_uuid"
+        private const val WRITE_PROTECTION = "write_protection"
 
         // Android supplies a new Tag/transport on rediscovery. Keep the exact target
         // through that handoff, including a generated reuse UUID. Never retain passwords.
-        val pendingWrites = mutableMapOf<List<Byte>, Pending>()
+        private val pendingWrites = mutableMapOf<List<Byte>, Pending>()
+
+        fun hasPending(uidMsbFirst: ByteArray): Boolean = synchronized(pendingWrites) {
+            pendingWrites.containsKey(uidMsbFirst.reversed())
+        }
+
+        /** Drops the retry target. The caller must read the tag again to learn its actual state. */
+        fun discardPending(uidMsbFirst: ByteArray) {
+            synchronized(pendingWrites) { pendingWrites.remove(uidMsbFirst.reversed()) }
+        }
     }
 }
