@@ -1,0 +1,156 @@
+package io.github.ziggornif.spooltag.opt.cbor
+
+import java.io.ByteArrayOutputStream
+import java.nio.charset.CharacterCodingException
+
+enum class CborType {
+    UINT, NINT, BYTES, TEXT, ARRAY, MAP, FLOAT, BOOL, NULL, BREAK,
+}
+
+sealed interface CborValue {
+    data class UInt(val value: Long) : CborValue
+    data class NInt(val value: Long) : CborValue
+    data class Bytes(val value: ByteArray) : CborValue
+    data class Text(val value: String) : CborValue
+    data class Array(val values: List<CborValue>) : CborValue
+    data class Map(val entries: List<Pair<CborValue, CborValue>>) : CborValue
+    data class Float(val value: Double) : CborValue
+    data class Bool(val value: Boolean) : CborValue
+    data object Null : CborValue
+}
+
+class CborException(message: String) : IllegalArgumentException(message)
+
+class CborReader(private val data: ByteArray, offset: Int = 0) {
+    var position: Int = offset
+        private set
+
+    init {
+        if (offset !in 0..data.size) fail("Invalid CBOR offset")
+    }
+
+    fun peekType(): CborType = when (val header = peekByte()) {
+        in 0x00..0x1f -> CborType.UINT
+        in 0x20..0x3f -> CborType.NINT
+        in 0x40..0x5f -> CborType.BYTES
+        in 0x60..0x7f -> CborType.TEXT
+        in 0x80..0x9f -> CborType.ARRAY
+        in 0xa0..0xbf -> CborType.MAP
+        0xf4, 0xf5 -> CborType.BOOL
+        0xf6 -> CborType.NULL
+        in 0xf9..0xfb -> CborType.FLOAT
+        0xff -> CborType.BREAK
+        else -> fail("Unsupported CBOR header 0x${header.toString(16)}")
+    }
+
+    fun readRawItem(): ByteArray {
+        val start = position
+        readValue()
+        return data.copyOfRange(start, position)
+    }
+
+    fun readValue(): CborValue {
+        val type = peekType()
+        val header = readByte()
+        val info = header and 31
+        return when (type) {
+            CborType.UINT -> CborValue.UInt(argument(info))
+            CborType.NINT -> CborValue.NInt(-1L - argument(info))
+            CborType.BYTES -> CborValue.Bytes(readByteString(info))
+            CborType.TEXT -> CborValue.Text(readTextString(info))
+            CborType.ARRAY -> CborValue.Array(readItems(info) { readValue() })
+            CborType.MAP -> CborValue.Map(readItems(info) { readValue() to readValue() })
+            CborType.FLOAT -> CborValue.Float(
+                when (info) {
+                    25 -> Half.fromHalfBits(readBits(2).toInt())
+                    26 -> Float.fromBits(readBits(4).toInt()).toDouble()
+                    else -> Double.fromBits(readBits(8))
+                },
+            )
+            CborType.BOOL -> CborValue.Bool(info == 21)
+            CborType.NULL -> CborValue.Null
+            CborType.BREAK -> fail("Unexpected CBOR break")
+        }
+    }
+
+    private fun readByteString(info: Int): ByteArray {
+        if (info != 31) return readPayload(info)
+        val output = ByteArrayOutputStream()
+        while (!consumeBreak()) {
+            val chunk = readPayload(readChunkInfo(2))
+            output.write(chunk, 0, chunk.size)
+        }
+        return output.toByteArray()
+    }
+
+    private fun readTextString(info: Int): String {
+        if (info != 31) return readUtf8(info)
+        return buildString {
+            while (!consumeBreak()) append(readUtf8(readChunkInfo(3)))
+        }
+    }
+
+    private fun readChunkInfo(major: Int): Int {
+        val header = readByte()
+        val info = header and 31
+        if (header ushr 5 != major || info == 31) fail("Invalid CBOR string chunk")
+        return info
+    }
+
+    private fun readUtf8(info: Int): String {
+        val bytes = readPayload(info)
+        try {
+            return bytes.decodeToString(throwOnInvalidSequence = true)
+        } catch (_: CharacterCodingException) {
+            fail("Invalid UTF-8 in CBOR text")
+        }
+    }
+
+    private fun readPayload(info: Int): ByteArray {
+        val count = argument(info)
+        if (count > data.size - position) fail("Truncated CBOR string")
+        val end = position + count.toInt()
+        return data.copyOfRange(position, end).also { position = end }
+    }
+
+    private inline fun <T> readItems(info: Int, readItem: () -> T): List<T> = buildList {
+        if (info == 31) {
+            while (!consumeBreak()) add(readItem())
+        } else {
+            val count = argument(info)
+            if (count > data.size - position) fail("Truncated CBOR container")
+            repeat(count.toInt()) { add(readItem()) }
+        }
+    }
+
+    private fun consumeBreak(): Boolean {
+        if (peekByte() != 0xff) return false
+        position++
+        return true
+    }
+
+    private fun argument(info: Int): Long {
+        val value = when (info) {
+            in 0..23 -> info.toLong()
+            in 24..27 -> readBits(1 shl (info - 24))
+            else -> fail("Invalid CBOR argument")
+        }
+        if (value < 0) fail("CBOR argument exceeds the Long range")
+        return value
+    }
+
+    private fun readBits(width: Int): Long {
+        var bits = 0L
+        repeat(width) { bits = (bits shl 8) or readByte().toLong() }
+        return bits
+    }
+
+    private fun peekByte(): Int {
+        if (position >= data.size) fail("Truncated CBOR item")
+        return data[position].toInt() and 0xff
+    }
+
+    private fun readByte(): Int = peekByte().also { position++ }
+
+    private fun fail(message: String): Nothing = throw CborException("$message at byte $position")
+}
