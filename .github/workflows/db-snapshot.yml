@@ -1,0 +1,55 @@
+name: Database snapshot
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: db-snapshot
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Update database source
+        run: git -C third_party/openprinttag-database pull --ff-only origin main
+      - name: Build snapshot
+        run: >
+          ./gradlew :tools:db-snapshot:run
+          --args="--db ${{ github.workspace }}/third_party/openprinttag-database
+          --spec ${{ github.workspace }}/third_party/openprinttag-specification
+          --out ${{ runner.temp }}/snapshot/materials.db
+          --manifest-out ${{ runner.temp }}/snapshot/snapshot.json"
+      - name: Publish changed snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SNAPSHOT_DIR: ${{ runner.temp }}/snapshot
+        run: |
+          cd "$SNAPSHOT_DIR"
+          if gh release view db-snapshot --json assets > release.json; then
+            if jq -e '.assets | any(.name == "snapshot.json")' release.json > /dev/null; then
+              gh release download db-snapshot --pattern snapshot.json --output published.json
+              new_hash=$(jq -er .data_hash snapshot.json)
+              published_hash=$(jq -er .data_hash published.json)
+              if [[ "$new_hash" == "$published_hash" ]]; then
+                echo "Database hash is unchanged."
+                exit 0
+              fi
+            fi
+          else
+            gh release create db-snapshot --title "Database snapshot" --notes "Daily OpenPrintTag database snapshot." --latest=false
+          fi
+          gh release upload db-snapshot --clobber materials.db.gz
+          gh release upload db-snapshot --clobber snapshot.json

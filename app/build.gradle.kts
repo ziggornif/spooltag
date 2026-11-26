@@ -1,3 +1,7 @@
+import org.gradle.api.attributes.Usage
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -39,4 +43,79 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
+}
+
+abstract class GenerateMaterialsDb @Inject constructor(
+    private val execOperations: ExecOperations,
+) : DefaultTask() {
+    @get:Classpath
+    abstract val builderClasspath: ConfigurableFileCollection
+
+    @get:Nested
+    abstract val launcher: Property<JavaLauncher>
+
+    @get:Internal
+    abstract val databaseDir: DirectoryProperty
+
+    @get:Internal
+    abstract val specDir: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceData: ConfigurableFileCollection
+
+    @get:Input
+    abstract val sourceCommits: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val assetsDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        execOperations.javaexec {
+            executable = launcher.get().executablePath.asFile.absolutePath
+            classpath = builderClasspath
+            mainClass.set("io.github.ziggornif.spooltag.dbsnapshot.MainKt")
+            args(
+                "--db", databaseDir.get().asFile.absolutePath,
+                "--spec", specDir.get().asFile.absolutePath,
+                "--out", assetsDir.file("materials.db").get().asFile.absolutePath,
+            )
+        }
+    }
+}
+
+val snapshotRuntime = configurations.create("snapshotRuntime") {
+    isCanBeConsumed = false
+    attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+}
+
+dependencies {
+    snapshotRuntime(project(":tools:db-snapshot"))
+}
+
+val snapshotDatabase = rootProject.layout.projectDirectory.dir("third_party/openprinttag-database")
+val snapshotSpec = rootProject.layout.projectDirectory.dir("third_party/openprinttag-specification")
+val snapshotCommits = listOf(snapshotDatabase, snapshotSpec).map { source ->
+    providers.exec {
+        workingDir(source.asFile)
+        commandLine("git", "rev-parse", "HEAD")
+    }.standardOutput.asText.map { it.trim() }
+}
+val generateMaterialsDb = tasks.register<GenerateMaterialsDb>("generateMaterialsDb") {
+    builderClasspath.from(snapshotRuntime)
+    launcher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+    databaseDir.set(snapshotDatabase)
+    specDir.set(snapshotSpec)
+    sourceData.from(
+        snapshotDatabase.dir("data"),
+        snapshotSpec.file("data/main_fields.yaml"),
+        snapshotSpec.file("data/material_type_enum.yaml"),
+    )
+    snapshotCommits.forEach { sourceCommits.add(it) }
+    assetsDir.set(layout.buildDirectory.dir("generated/snapshot/assets"))
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(generateMaterialsDb, GenerateMaterialsDb::assetsDir)
 }
