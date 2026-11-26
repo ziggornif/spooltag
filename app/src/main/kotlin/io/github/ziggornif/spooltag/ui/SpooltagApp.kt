@@ -69,7 +69,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(when (route) {
+                        if (route != "home") Text(when (route) {
                             "library", "library/reuse" -> "Bibliothèque"
                             DRAFT_ROUTE -> "Vérifier la bobine"
                             "scan/write" -> "Écrire sur un tag"

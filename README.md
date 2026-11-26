@@ -1,3 +1,5 @@
+<img src="docs/brand/logo-mark.svg" width="64" height="64" alt="spooltag logo">
+
 # spooltag
 
 spooltag is a native Android app for writing, reading, updating, and reusing OpenPrintTag NFC tags on filament spools. Search the material library by brand or filament, review the prefilled fields, and write a tag. You can also update the consumed weight and other spool tracking fields on an existing tag.
