@@ -80,7 +80,9 @@ object SectionCodec {
                 val encoded = CborWriter().apply { writeField(field, value, indefinite) }.toByteArray()
                 key to encoded
             }
-        } + section.unknown.map { it.key to it.value }
+        } + section.unknown.filter { entry ->
+            fields.fieldForRawKey(entry.key)?.name !in section.values
+        }.map { it.key to it.value }
 
         return CborWriter().apply {
             beginMap(if (indefinite) null else entries.size)

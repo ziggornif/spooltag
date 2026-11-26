@@ -70,6 +70,13 @@ class SectionCodecTest {
     }
 
     @Test
+    fun knownValueReplacesInvalidUnknownWithSameKey() {
+        val decoded = SectionCodec.decode(fields, "bf0a01ff".hexToByteArray())
+        val updated = decoded.section.copy(values = mapOf("material_name" to FieldValue.Str("PLA")))
+        assertArrayEquals("bf0a63504c41ff".hexToByteArray(), SectionCodec.encode(fields, updated))
+    }
+
+    @Test
     fun encodeRejectsTooLongString() {
         val section = Section(mapOf("brand_name" to FieldValue.Str("a".repeat(32))), emptyList(), emptyMap())
         val error = assertThrows(FieldValidationException::class.java) { SectionCodec.encode(fields, section) }
