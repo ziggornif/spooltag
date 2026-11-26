@@ -2,6 +2,8 @@ package io.github.ziggornif.spooltag.ui
 
 import android.net.Uri
 import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.draft.TagDraft
+import io.github.ziggornif.spooltag.ui.debug.RawReadScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftViewModel
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
@@ -117,7 +120,11 @@ fun SpooltagApp() {
                         }
                     }
                 }
-                listOf("scan/write", "scan/read", "settings", "debug").forEach { placeholder ->
+                composable("debug") {
+                    val activity = LocalActivity.current as ComponentActivity
+                    RawReadScreen(activity, onBack = { nav.navigateUp() })
+                }
+                listOf("scan/write", "scan/read", "settings").forEach { placeholder ->
                     composable(placeholder) { CenteredText("Bientôt") }
                 }
             }
