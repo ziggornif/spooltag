@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.CharacterCodingException
 
 enum class CborType {
-    UINT, NINT, BYTES, TEXT, ARRAY, MAP, FLOAT, BOOL, NULL, BREAK,
+    UINT, NINT, BYTES, TEXT, ARRAY, MAP, FLOAT, BOOL, NULL, BREAK, TAGGED, SIMPLE,
 }
 
 sealed interface CborValue {
@@ -17,6 +17,9 @@ sealed interface CborValue {
     data class Float(val value: Double) : CborValue
     data class Bool(val value: Boolean) : CborValue
     data object Null : CborValue
+    /** The tag number is stored as an unsigned 64-bit bit pattern. */
+    data class Tagged(val tag: Long, val value: CborValue) : CborValue
+    data class Simple(val value: Int) : CborValue
 }
 
 class CborException(message: String) : IllegalArgumentException(message)
@@ -29,18 +32,24 @@ class CborReader(private val data: ByteArray, offset: Int = 0) {
         if (offset !in 0..data.size) fail("Invalid CBOR offset")
     }
 
-    fun peekType(): CborType = when (val header = peekByte()) {
-        in 0x00..0x1f -> CborType.UINT
-        in 0x20..0x3f -> CborType.NINT
-        in 0x40..0x5f -> CborType.BYTES
-        in 0x60..0x7f -> CborType.TEXT
-        in 0x80..0x9f -> CborType.ARRAY
-        in 0xa0..0xbf -> CborType.MAP
-        0xf4, 0xf5 -> CborType.BOOL
-        0xf6 -> CborType.NULL
-        in 0xf9..0xfb -> CborType.FLOAT
-        0xff -> CborType.BREAK
-        else -> fail("Unsupported CBOR header 0x${header.toString(16)}")
+    fun peekType(): CborType {
+        val header = peekByte()
+        if ((header and 31) in 28..30) fail("Reserved CBOR additional information")
+        return when (header) {
+            in 0x00..0x1f -> CborType.UINT
+            in 0x20..0x3f -> CborType.NINT
+            in 0x40..0x5f -> CborType.BYTES
+            in 0x60..0x7f -> CborType.TEXT
+            in 0x80..0x9f -> CborType.ARRAY
+            in 0xa0..0xbf -> CborType.MAP
+            in 0xc0..0xdb -> CborType.TAGGED
+            in 0xe0..0xf3, 0xf7, 0xf8 -> CborType.SIMPLE
+            0xf4, 0xf5 -> CborType.BOOL
+            0xf6 -> CborType.NULL
+            in 0xf9..0xfb -> CborType.FLOAT
+            0xff -> CborType.BREAK
+            else -> fail("Invalid CBOR header 0x${header.toString(16)}")
+        }
     }
 
     fun readRawItem(): ByteArray {
@@ -69,6 +78,8 @@ class CborReader(private val data: ByteArray, offset: Int = 0) {
             )
             CborType.BOOL -> CborValue.Bool(info == 21)
             CborType.NULL -> CborValue.Null
+            CborType.TAGGED -> CborValue.Tagged(argumentBits(info), readValue())
+            CborType.SIMPLE -> CborValue.Simple(if (info == 24) readByte() else info)
             CborType.BREAK -> fail("Unexpected CBOR break")
         }
     }
@@ -130,13 +141,15 @@ class CborReader(private val data: ByteArray, offset: Int = 0) {
     }
 
     private fun argument(info: Int): Long {
-        val value = when (info) {
-            in 0..23 -> info.toLong()
-            in 24..27 -> readBits(1 shl (info - 24))
-            else -> fail("Invalid CBOR argument")
-        }
+        val value = argumentBits(info)
         if (value < 0) fail("CBOR argument exceeds the Long range")
         return value
+    }
+
+    private fun argumentBits(info: Int): Long = when (info) {
+        in 0..23 -> info.toLong()
+        in 24..27 -> readBits(1 shl (info - 24))
+        else -> fail("Invalid CBOR argument")
     }
 
     private fun readBits(width: Int): Long {
