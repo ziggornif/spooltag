@@ -1,0 +1,100 @@
+package io.github.ziggornif.spooltag.data
+
+import android.database.Cursor
+import java.text.Normalizer
+import java.util.Locale
+
+data class BrandRow(val slug: String, val uuid: String?, val name: String)
+
+data class MaterialRow(
+    val slug: String,
+    val uuid: String?,
+    val brandSlug: String,
+    val name: String,
+    val materialClass: String?,
+    val type: String?,
+    val abbreviation: String?,
+    val primaryColor: String?,
+    val fieldsJson: String,
+)
+
+data class PackageRow(
+    val slug: String,
+    val uuid: String?,
+    val materialSlug: String,
+    val gtin: Long?,
+    val fieldsJson: String,
+)
+
+class MaterialRepository(private val holder: DatabaseHolder) {
+    fun brands(query: String): List<BrandRow> {
+        val tokens = searchTokens(query.folded())
+        if (query.isNotBlank() && tokens.isEmpty()) return emptyList()
+        return queryRows(
+            """
+            SELECT slug, uuid, name FROM brand
+            ORDER BY CASE WHEN slug = 'spooltag-generic' THEN 0 ELSE 1 END, name COLLATE NOCASE, slug
+            """.trimIndent(),
+        ) { BrandRow(getString(0), getString(1), getString(2)) }.filter { brand ->
+            val words = searchTokens(brand.name.folded())
+            tokens.all { token -> words.any { it.startsWith(token) } }
+        }
+    }
+
+    fun materials(brandSlug: String?, query: String, limit: Int = 100): List<MaterialRow> {
+        require(limit >= 0) { "Limit must be non-negative" }
+        val tokens = searchTokens(query)
+        if (query.isNotBlank() && tokens.isEmpty()) return emptyList()
+
+        val conditions = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (tokens.isNotEmpty()) {
+            conditions += "m.rowid IN (SELECT rowid FROM material_fts WHERE material_fts MATCH ?)"
+            args += tokens.joinToString(" ") { "\"$it*\"" }
+        }
+        if (brandSlug != null) {
+            conditions += "m.brand_slug = ?"
+            args += brandSlug
+        }
+        val where = if (conditions.isEmpty()) "" else conditions.joinToString(" AND ", " WHERE ")
+        return queryRows(
+            "SELECT $MATERIAL_COLUMNS FROM material m$where ORDER BY m.name COLLATE NOCASE, m.slug LIMIT ?",
+            (args + limit.toString()).toTypedArray(),
+            Cursor::materialRow,
+        )
+    }
+
+    fun packages(materialSlug: String): List<PackageRow> = queryRows(
+        "SELECT slug, uuid, material_slug, gtin, fields_json FROM package WHERE material_slug = ? ORDER BY slug",
+        arrayOf(materialSlug),
+    ) {
+        PackageRow(getString(0), getString(1), getString(2), if (isNull(3)) null else getLong(3), getString(4))
+    }
+
+    fun material(slug: String): MaterialRow = queryRows(
+        "SELECT $MATERIAL_COLUMNS FROM material m WHERE m.slug = ?",
+        arrayOf(slug),
+        Cursor::materialRow,
+    ).singleOrNull() ?: throw NoSuchElementException("Unknown material: $slug")
+
+    private fun <T> queryRows(sql: String, args: Array<String> = emptyArray(), map: Cursor.() -> T): List<T> =
+        holder.read { db ->
+            db.rawQuery(sql, args).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.map()) }
+            }
+        }
+}
+
+private const val MATERIAL_COLUMNS =
+    "m.slug, m.uuid, m.brand_slug, m.name, m.class, m.type, m.abbreviation, m.primary_color, m.fields_json"
+
+private fun Cursor.materialRow() = MaterialRow(
+    getString(0), getString(1), getString(2), getString(3), getString(4),
+    getString(5), getString(6), getString(7), getString(8),
+)
+
+private val word = Regex("[\\p{L}\\p{N}\\p{Co}]+")
+private val combiningMark = Regex("\\p{M}+")
+private fun searchTokens(query: String): List<String> = word.findAll(query).map { it.value }.toList()
+private fun String.folded(): String =
+    Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(combiningMark, "")

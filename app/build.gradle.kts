@@ -22,6 +22,11 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField(
+            "String",
+            "SNAPSHOT_BASE_URL",
+            "\"https://github.com/ziggornif/spooltag/releases/download/db-snapshot/\"",
+        )
     }
 
     compileOptions {
@@ -31,6 +36,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -43,6 +49,12 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
+    implementation(libs.coroutines.core)
+    implementation(libs.okhttp)
+    implementation(libs.work.runtime)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.mockwebserver)
 }
 
 abstract class GenerateMaterialsDb @Inject constructor(
@@ -118,4 +130,26 @@ val generateMaterialsDb = tasks.register<GenerateMaterialsDb>("generateMaterials
 
 androidComponents.onVariants { variant ->
     variant.sources.assets?.addGeneratedSourceDirectory(generateMaterialsDb, GenerateMaterialsDb::assetsDir)
+}
+
+val testSnapshotDatabase = rootProject.layout.projectDirectory.dir("tools/db-snapshot/src/test/resources/mini-db")
+val generateTestMaterialsDb = tasks.register<GenerateMaterialsDb>("generateTestMaterialsDb") {
+    builderClasspath.from(snapshotRuntime)
+    launcher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+    databaseDir.set(testSnapshotDatabase)
+    specDir.set(snapshotSpec)
+    sourceData.from(
+        testSnapshotDatabase.dir("data"),
+        snapshotSpec.file("data/main_fields.yaml"),
+        snapshotSpec.file("data/material_type_enum.yaml"),
+    )
+    sourceCommits.add(snapshotCommits[1])
+    assetsDir.set(layout.buildDirectory.dir("generated/snapshot/test-resources"))
+}
+
+androidComponents.onVariants { variant ->
+    variant.hostTests.values.singleOrNull()?.sources?.resources?.addGeneratedSourceDirectory(
+        generateTestMaterialsDb,
+        GenerateMaterialsDb::assetsDir,
+    )
 }
