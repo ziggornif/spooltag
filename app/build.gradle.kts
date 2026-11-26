@@ -8,6 +8,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val releaseKeystore = providers.environmentVariable("SIGNING_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("SIGNING_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("SIGNING_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull
+
 android {
     namespace = "io.github.ziggornif.spooltag"
     compileSdk {
@@ -28,6 +33,18 @@ android {
             "SNAPSHOT_BASE_URL",
             "\"https://github.com/ziggornif/spooltag/releases/download/db-snapshot/\"",
         )
+    }
+
+    if (listOf(releaseKeystore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).none { it.isNullOrBlank() }) {
+        val releaseSigning = signingConfigs.create("release") {
+            storeFile = file(requireNotNull(releaseKeystore))
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
+        buildTypes.named("release") {
+            signingConfig = releaseSigning
+        }
     }
 
     compileOptions {
