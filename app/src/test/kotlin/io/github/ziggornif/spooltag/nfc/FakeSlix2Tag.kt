@@ -5,8 +5,8 @@ class FakeSlix2Tag(
     val lockedBlocks: Set<Int> = emptySet(),
     private val protectedBoundary: Int = 0,
     private val password: ByteArray = byteArrayOf(1, 2, 3, 4),
+    override val uidLsbFirst: ByteArray = byteArrayOf(0xbc.toByte(), 0x6f, 0x2f, 0x66, 0x08, 1, 4, 0xe0.toByte()),
 ) : TagTransport {
-    override val uidLsbFirst = byteArrayOf(0xbc.toByte(), 0x6f, 0x2f, 0x66, 0x08, 1, 4, 0xe0.toByte())
     val writes = mutableListOf<Int>()
     var loseAfterWrites: Int? = null
     var rejectMultiRead = false
