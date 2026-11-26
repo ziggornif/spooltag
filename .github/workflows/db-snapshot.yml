@@ -34,6 +34,7 @@ jobs:
           --manifest-out ${{ runner.temp }}/snapshot/snapshot.json"
       - name: Publish changed snapshot
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SNAPSHOT_DIR: ${{ runner.temp }}/snapshot
         run: |
