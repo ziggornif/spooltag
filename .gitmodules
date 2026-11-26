@@ -1,0 +1,6 @@
+[submodule "third_party/openprinttag-specification"]
+	path = third_party/openprinttag-specification
+	url = https://github.com/OpenPrintTag/openprinttag-specification.git
+[submodule "third_party/openprinttag-database"]
+	path = third_party/openprinttag-database
+	url = https://github.com/OpenPrintTag/openprinttag-database.git
