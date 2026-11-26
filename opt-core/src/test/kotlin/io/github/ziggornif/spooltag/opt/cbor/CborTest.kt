@@ -108,6 +108,18 @@ class CborTest {
         }
     }
 
+    @Test
+    fun readRawItemSkipsUint64AboveLongMax() {
+        for (hex in listOf("1bffffffffffffffff", "3bffffffffffffffff", "811bffffffffffffffff")) {
+            val encoded = hex.hexToByteArray()
+            val reader = CborReader(encoded + byteArrayOf(0))
+            assertArrayEquals(encoded, reader.readRawItem())
+            assertEquals(encoded.size, reader.position)
+            assertEquals(CborValue.UInt(0), reader.readValue())
+            assertThrows(CborException::class.java) { CborReader(encoded).readValue() }
+        }
+    }
+
     private fun assertEncoding(hex: String, write: CborWriter.() -> Unit) {
         assertArrayEquals(hex.hexToByteArray(), CborWriter().apply(write).toByteArray())
     }

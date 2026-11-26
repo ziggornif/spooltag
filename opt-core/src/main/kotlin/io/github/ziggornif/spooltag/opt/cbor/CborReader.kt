@@ -54,8 +54,42 @@ class CborReader(private val data: ByteArray, offset: Int = 0) {
 
     fun readRawItem(): ByteArray {
         val start = position
-        readValue()
+        skipItem()
         return data.copyOfRange(start, position)
+    }
+
+    internal fun readRawMap(): List<Pair<ByteArray, ByteArray>> {
+        if (peekType() != CborType.MAP) fail("Expected CBOR map")
+        return readItems(readByte() and 31) { readRawItem() to readRawItem() }
+    }
+
+    private fun skipItem() {
+        val type = peekType()
+        val info = readByte() and 31
+        when (type) {
+            CborType.UINT, CborType.NINT -> argumentBits(info)
+            CborType.TAGGED -> {
+                argumentBits(info)
+                skipItem()
+            }
+            CborType.BYTES -> {
+                if (info == 31) {
+                    while (!consumeBreak()) position = payloadEnd(readChunkInfo(2))
+                } else {
+                    position = payloadEnd(info)
+                }
+            }
+            CborType.TEXT -> readTextString(info)
+            CborType.ARRAY -> forEachItem(info) { skipItem() }
+            CborType.MAP -> forEachItem(info) {
+                skipItem()
+                skipItem()
+            }
+            CborType.FLOAT -> argumentBits(info)
+            CborType.SIMPLE -> if (info == 24) { readByte() } else Unit
+            CborType.BOOL, CborType.NULL -> Unit
+            CborType.BREAK -> fail("Unexpected CBOR break")
+        }
     }
 
     fun readValue(): CborValue {
@@ -118,19 +152,27 @@ class CborReader(private val data: ByteArray, offset: Int = 0) {
     }
 
     private fun readPayload(info: Int): ByteArray {
-        val count = argument(info)
-        if (count > data.size - position) fail("Truncated CBOR string")
-        val end = position + count.toInt()
+        val end = payloadEnd(info)
         return data.copyOfRange(position, end).also { position = end }
     }
 
+    private fun payloadEnd(info: Int): Int {
+        val count = argument(info)
+        if (count > data.size - position) fail("Truncated CBOR string")
+        return position + count.toInt()
+    }
+
     private inline fun <T> readItems(info: Int, readItem: () -> T): List<T> = buildList {
+        forEachItem(info) { add(readItem()) }
+    }
+
+    private inline fun forEachItem(info: Int, readItem: () -> Unit) {
         if (info == 31) {
-            while (!consumeBreak()) add(readItem())
+            while (!consumeBreak()) readItem()
         } else {
             val count = argument(info)
             if (count > data.size - position) fail("Truncated CBOR container")
-            repeat(count.toInt()) { add(readItem()) }
+            repeat(count.toInt()) { readItem() }
         }
     }
 
