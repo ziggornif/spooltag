@@ -4,6 +4,9 @@ import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 data class FieldLabel(val name: String, val unit: String? = null)
 
@@ -160,7 +163,7 @@ private val enumLabels = mapOf(
 )
 
 internal fun FieldDef.enumText(key: Int): String {
-    val specName = enumItems?.get(key) ?: return key.toString()
+    val specName = enumItems?.get(key) ?: return formatNumber(key)
     val label = if (name == "tags" || name == "certifications") enumLabels[specName] else null
     return label ?: specName.replace('_', ' ')
 }
@@ -171,10 +174,17 @@ internal fun FieldValue?.isPresent(): Boolean = when (this) {
     else -> true
 }
 
-// A locale-independent decimal point matches the reference representation and is accepted in editors.
+private fun frenchNumberFormat() = DecimalFormat("#,##0.###", DecimalFormatSymbols(Locale.FRANCE).apply {
+    groupingSeparator = '\u202f'
+})
+
 internal fun formatNumber(value: Double): String =
-    if (value.isFinite()) BigDecimal(value).setScale(3, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
+    if (value.isFinite()) frenchNumberFormat().format(BigDecimal(value).setScale(3, RoundingMode.HALF_EVEN))
     else "—"
+
+internal fun formatNumber(value: Long): String = frenchNumberFormat().format(value)
+
+internal fun formatNumber(value: Int): String = formatNumber(value.toLong())
 
 internal fun FieldDef.displayWithUnit(value: FieldValue?): String {
     val text = display(value)

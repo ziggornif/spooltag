@@ -237,7 +237,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                 composable("settings") {
                     val model = viewModel {
                         val sync = SnapshotSync(application.databaseHolder, OkHttpClient())
-                        SettingsViewModel(application.databaseHolder::info, sync::lastOutcome, sync::syncNow)
+                        SettingsViewModel(application.databaseHolder::info, sync::lastOutcome, sync::syncNow, sync::lastAttempt)
                     }
                     SettingsScreen(model) { nav.navigate("debug") }
                 }

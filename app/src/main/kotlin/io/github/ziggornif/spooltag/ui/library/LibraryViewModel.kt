@@ -32,7 +32,26 @@ data class LibraryState(
     val packageChoice: PackageChoice? = null,
     val summaries: Map<String, String> = emptyMap(),
     val hasMoreResults: Boolean = false,
-)
+) {
+    val showsStartingTemplates: Boolean get() = !manual && query.isBlank()
+}
+
+private val materialNameOrder = compareBy<MaterialRow, String>(String.CASE_INSENSITIVE_ORDER) { it.displayName }
+    .thenBy { it.slug }
+
+internal val MaterialRow.displayName: String
+    get() {
+        val trimmed = name.trim()
+        val closingQuote = when (trimmed.firstOrNull()) {
+            '"' -> '"'
+            '“' -> '”'
+            '«' -> '»'
+            else -> null
+        }
+        val end = closingQuote?.let { trimmed.indexOf(it, startIndex = 1) } ?: -1
+        val unquoted = if (end > 0) trimmed.removeRange(end, end + 1).drop(1) else trimmed
+        return unquoted.trim { it.isWhitespace() || it in "\"“”«»" }
+    }
 
 data class PackageChoice(val material: MaterialRow, val packages: List<PackageRow>)
 
@@ -92,8 +111,9 @@ class LibraryViewModel(
                     val allBrands = repository.brands("")
                     val matchingBrands = if (request.query.isBlank()) emptyList() else repository.brands(request.query)
                     val names = allBrands.associate { it.slug to it.name }
-                    val brand = if (request.manual) GENERIC_BRAND else request.brandSlug
-                    val matches = repository.materials(brand, request.query, RESULT_LIMIT + 1)
+                    val brand = if (request.showsStartingTemplates || request.manual) GENERIC_BRAND else request.brandSlug
+                    // The repository sorts raw names, so the display order must be applied before the cap.
+                    val matches = repository.materials(brand, request.query, Int.MAX_VALUE).sortedWith(materialNameOrder)
                     val materials = matches.take(RESULT_LIMIT)
                     val packages = repository.packageFields(materials.map { it.slug })
                     request.copy(

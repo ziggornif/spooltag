@@ -57,6 +57,7 @@ import io.github.ziggornif.spooltag.ui.components.StepList
 import io.github.ziggornif.spooltag.ui.components.StepState
 import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.tag.PasswordDialog
+import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -251,7 +252,7 @@ private fun ScanMaterialPill(material: Section?) {
 @Composable
 internal fun ScanWriteSteps(progress: WriteProgress?, completed: Boolean) {
     val verification = progress?.phase == Phase.Verifying
-    val writing = if (progress == null) "Écriture" else "Écriture · ${progress.written} blocs sur ${progress.total}"
+    val writing = if (progress == null) "Écriture" else "Écriture · ${formatNumber(progress.written)} blocs sur ${formatNumber(progress.total)}"
     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp)) {
             StepList(listOf(
@@ -283,8 +284,8 @@ private fun errorMessage(error: Exception, pending: Boolean): String {
         is NoAuxRegion -> "Ce tag n’a pas de zone auxiliaire : impossible d’y enregistrer le poids consommé"
         is NonEmptyTag -> "Ce tag contient déjà des données dans un autre format. Utilise un tag vierge."
         is NoOptRecord -> "Ce tag ne contient aucun enregistrement OpenPrintTag"
-        is EncodedTooLarge -> "Données trop volumineuses (${error.encoded} octets sur ${error.available})"
-        is BlocksLocked -> "Blocs verrouillés (${error.blocks.sorted().joinToString()})"
+        is EncodedTooLarge -> "Données trop volumineuses (${formatNumber(error.encoded)} octets sur ${formatNumber(error.available)})"
+        is BlocksLocked -> "Blocs verrouillés (${error.blocks.sorted().joinToString(transform = ::formatNumber)})"
         is WriteRejected -> "Écriture refusée par le tag"
         is TagConnectionLost -> "Connexion au tag interrompue"
         else -> "Opération impossible (${error.message ?: error.javaClass.simpleName})"

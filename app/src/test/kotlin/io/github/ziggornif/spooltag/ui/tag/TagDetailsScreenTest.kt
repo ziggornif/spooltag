@@ -52,7 +52,7 @@ class TagDetailsScreenTest {
         show(session.read())
 
         compose.onNodeWithText("195 g").assertIsDisplayed()
-        compose.onNodeWithText("restants sur 1022 g").assertIsDisplayed()
+        compose.onNodeWithText("restants sur 1\u202f022 g").assertIsDisplayed()
         compose.onNodeWithText("Environ 64 m de filament").assertIsDisplayed()
     }
 

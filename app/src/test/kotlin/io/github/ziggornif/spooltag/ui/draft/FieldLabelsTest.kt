@@ -1,6 +1,8 @@
 package io.github.ziggornif.spooltag.ui.draft
 
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.opt.spec.FieldType
+import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,12 +26,21 @@ class FieldLabelsTest {
         val tags = checkNotNull(SpecConfig.bundled().main.byName("tags"))
         val future = tags.copy(enumItems = mapOf(999 to "future_property"))
         assertEquals("future property", future.enumText(999))
-        assertEquals("1000", future.enumText(1000))
+        assertEquals("1\u202f000", future.enumText(1000))
     }
 
-    @Test fun formatNumberLikeSpec() {
-        assertEquals("1.27", formatNumber(1.26953125))
-        assertEquals("1000", formatNumber(1000.0))
-        assertEquals("328947", formatNumber(328947.0))
+    @Test fun frenchNumberFormatting() {
+        assertEquals("1,27", formatNumber(1.26953125))
+        assertEquals("1,75", formatNumber(1.75))
+        assertEquals("16\u202f783", formatNumber(16783))
+        assertEquals("336\u202f320", formatNumber(336320.0))
+        assertEquals("1,234", formatNumber(1.23449))
+    }
+
+    @Test fun decimalInputAcceptsCommaAndDot() {
+        assertEquals(FieldValue.Num(1.27), parseField(FieldType.NUMBER, "1,27"))
+        assertEquals(FieldValue.Num(1.27), parseField(FieldType.NUMBER, "1.27"))
+        assertEquals(FieldValue.Num(1234.5), parseField(FieldType.NUMBER, formatNumber(1234.5)))
+        assertEquals(FieldValue.IntV(336320), parseField(FieldType.INT, formatNumber(336320)))
     }
 }

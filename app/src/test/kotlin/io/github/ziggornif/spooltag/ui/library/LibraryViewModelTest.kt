@@ -79,6 +79,29 @@ class LibraryViewModelTest : SnapshotFixture() {
         }
     }
 
+    @Test fun namesAreTrimmedForDisplayAndSort() = runTest {
+        holder.info()
+        holder.close()
+        val names = listOf(" « Zebra » ", "  Panchroma™  ", "\"Powertool Green\" rPETG", "“Alpha”")
+        SQLiteDatabase.openDatabase(File(context.filesDir, "materials.db").path, null, SQLiteDatabase.OPEN_READWRITE)
+            .use { database ->
+                names.forEachIndexed { index, name ->
+                    database.execSQL(
+                        "INSERT INTO material (slug, brand_slug, name, fields_json) VALUES (?, ?, ?, '{}')",
+                        arrayOf("test-sort-$index", "spooltag-generic", name),
+                    )
+                }
+            }
+        withModel { model ->
+            val results = model.state.value.materials.filter { it.slug.startsWith("test-sort-") }
+            assertEquals(listOf("Alpha", "Panchroma™", "Powertool Green rPETG", "Zebra"), results.map { it.displayName })
+            assertEquals(names.toSet(), results.map { it.name }.toSet())
+            val draft = loadDraft(repository, SpecConfig.bundled(), "test-sort-0", null)
+            assertEquals(io.github.ziggornif.spooltag.opt.spec.FieldValue.Str("« Zebra »"),
+                draft.current.values["material_name"])
+        }
+    }
+
     private fun kotlinx.coroutines.test.TestScope.withModel(block: (LibraryViewModel) -> Unit) {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

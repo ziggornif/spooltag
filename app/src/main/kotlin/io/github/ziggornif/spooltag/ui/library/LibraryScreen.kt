@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -94,13 +95,14 @@ fun LibraryScreen(
             } else {
                 val count = state.materials.size
                 val countLabel = when {
-                    state.hasMoreResults -> "$count+ résultats"
+                    state.showsStartingTemplates -> "Tape une marque, un matériau ou une couleur"
+                    state.hasMoreResults -> "${formatNumber(count)}+ résultats"
                     count == 1 -> "1 résultat"
-                    else -> "$count résultats"
+                    else -> "${formatNumber(count)} résultats"
                 }
                 Text(countLabel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.testTag("library-results").weight(1f),
                     contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -112,14 +114,16 @@ fun LibraryScreen(
                             viewModel.select(material, openDraft)
                         }
                     }
+                    if (!state.manual) {
+                        item {
+                            GenericCard(
+                                showQuickTypes = !state.showsStartingTemplates,
+                                onType = { viewModel.selectGeneric(it, openDraft) },
+                                onOther = { viewModel.manualEntry(true) },
+                            )
+                        }
+                    }
                 }
-            }
-            if (!state.manual) {
-                GenericCard(
-                    onType = { viewModel.selectGeneric(it, openDraft) },
-                    onOther = { viewModel.manualEntry(true) },
-                )
-                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -175,7 +179,7 @@ private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Un
         ) {
             SpoolSwatch(swatch, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(material.name, style = MaterialTheme.typography.titleSmall)
+                Text(material.displayName, style = MaterialTheme.typography.titleSmall)
                 if (summary.isNotBlank()) {
                     Text(summary, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
@@ -191,7 +195,7 @@ private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GenericCard(onType: (String) -> Unit, onOther: () -> Unit) {
+private fun GenericCard(showQuickTypes: Boolean, onType: (String) -> Unit, onOther: () -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
     Column(
         Modifier.fillMaxWidth().drawBehind {
@@ -208,7 +212,7 @@ private fun GenericCard(onType: (String) -> Unit, onOther: () -> Unit) {
     ) {
         Text("Pas dans la liste ?", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            genericTypes.forEach { type -> GenericChip(type) { onType(type) } }
+            if (showQuickTypes) genericTypes.forEach { type -> GenericChip(type) { onType(type) } }
             GenericChip("Autre…", onOther)
         }
     }

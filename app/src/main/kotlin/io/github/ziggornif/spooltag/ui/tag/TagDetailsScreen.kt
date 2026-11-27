@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.ui.tag
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -9,6 +10,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -78,7 +85,7 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
                     ProgressBar(progress = { (remaining / total).toFloat().coerceIn(0f, 1f) })
                 }
                 estimatedMeters(values, remaining)?.let {
-                    Text("Environ $it m de filament", color = colors.onSurfaceVariant)
+                    Text("Environ ${formatNumber(it)} m de filament", color = colors.onSurfaceVariant)
                 }
             }
             if (main.corrupt) Text("Les données du matériau sont illisibles.")
@@ -122,7 +129,7 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
                         TagFields(aux.section.values, spec.aux)
                     }
                 }
-                Text(if (unknown == 1) "1 champ inconnu conservé" else "$unknown champs inconnus conservés",
+                Text(if (unknown == 1) "1 champ inconnu conservé" else "${formatNumber(unknown)} champs inconnus conservés",
                     color = colors.onSurfaceVariant)
             }
         }
@@ -143,11 +150,19 @@ private fun TagAction(title: String, onClick: () -> Unit, expanded: Boolean? = n
     }
     Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            TagActionIcon(reuse = expanded == null)
+            Text(
+                title,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 when (expanded) {
                     true -> "⌃"
@@ -157,6 +172,36 @@ private fun TagAction(title: String, onClick: () -> Unit, expanded: Boolean? = n
                 modifier = Modifier.clearAndSetSemantics {},
                 color = SpoolTagTheme.colors.accentText,
             )
+        }
+    }
+}
+
+@Composable
+private fun TagActionIcon(reuse: Boolean) {
+    val color = MaterialTheme.colorScheme.onSurface
+    Canvas(Modifier.size(20.dp)) {
+        val unit = size.width / 24
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(color, Offset(x1 * unit, y1 * unit), Offset(x2 * unit, y2 * unit), 2 * unit, StrokeCap.Round)
+        }
+        if (reuse) {
+            fun arrow() {
+                drawArc(
+                    color, 194f, 152f, useCenter = false,
+                    topLeft = Offset(4 * unit, 4 * unit),
+                    size = Size(16 * unit, 16 * unit),
+                    style = Stroke(2 * unit, cap = StrokeCap.Round),
+                )
+                line(20f, 10f, 20f, 5f)
+                line(20f, 10f, 15f, 10f)
+            }
+            arrow()
+            rotate(180f) { arrow() }
+        } else {
+            for (y in listOf(6f, 12f, 18f)) {
+                drawCircle(color, unit, Offset(4 * unit, y * unit))
+                line(9f, y, 20f, y)
+            }
         }
     }
 }

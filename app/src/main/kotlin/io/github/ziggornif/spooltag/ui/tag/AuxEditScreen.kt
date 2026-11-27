@@ -149,7 +149,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 AuxTextField(if (name == "storage_location") "Emplacement (facultatif)" else fieldLabel(name).name,
                     text, message.takeIf { name in errors },
                     if (field.type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text,
-                    counter = if (name == "storage_location") "${text.encodeToByteArray().size} / 8" else null,
+                    counter = if (name == "storage_location") "${formatNumber(text.encodeToByteArray().size)} / 8" else null,
                 ) { newText ->
                     text = newText
                     when (name) {

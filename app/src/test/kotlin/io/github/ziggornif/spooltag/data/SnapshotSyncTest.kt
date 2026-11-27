@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.zip.GZIPOutputStream
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,7 +85,11 @@ class SnapshotSyncTest : SnapshotFixture() {
 
     @Test fun sync404Failed() {
         server.enqueue(MockResponse(code = 404))
+        val before = Instant.now().toEpochMilli()
         assertFailedWith("404")
+        val reloaded = SnapshotSync(holder, OkHttpClient(), server.url("/").toString())
+        assertEquals(sync.lastOutcome(), reloaded.lastOutcome())
+        assertTrue(checkNotNull(reloaded.lastAttempt()).toEpochMilli() in before..Instant.now().toEpochMilli())
     }
 
     private fun assertFailedWith(message: String) {

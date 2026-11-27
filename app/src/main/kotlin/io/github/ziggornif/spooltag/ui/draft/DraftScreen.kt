@@ -138,7 +138,7 @@ private fun ModifiedSectionRow(title: String, summary: String, count: Int, onCli
                 ) {
                     Box(Modifier.size(8.dp).background(accent, CircleShape))
                     Text(
-                        if (count == 1) "1 valeur modifiée" else "$count valeurs modifiées",
+                        if (count == 1) "1 valeur modifiée" else "${formatNumber(count)} valeurs modifiées",
                         color = accent,
                         style = MaterialTheme.typography.bodySmall,
                     )

@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.zip.GZIPInputStream
 
 sealed interface SyncOutcome {
@@ -35,6 +36,7 @@ class SnapshotSync(
 
     suspend fun syncNow(): SyncOutcome = withContext(Dispatchers.IO) {
         holder.syncMutex.withLock {
+            val attemptedAt = Instant.now()
             val outcome = try {
                 fetchSnapshot()
             } catch (cancelled: CancellationException) {
@@ -42,7 +44,7 @@ class SnapshotSync(
             } catch (failure: Exception) {
                 SyncOutcome.Failed(failure.message ?: failure.javaClass.simpleName)
             }
-            persist(outcome)
+            persist(outcome, attemptedAt)
             outcome
         }
     }
@@ -54,6 +56,9 @@ class SnapshotSync(
         "failed" -> SyncOutcome.Failed(preferences.getString("reason", "").orEmpty())
         else -> null
     }
+
+    fun lastAttempt(): Instant? = preferences.getLong("attempted_at", Long.MIN_VALUE)
+        .takeUnless { it == Long.MIN_VALUE }?.let(Instant::ofEpochMilli)
 
     private suspend fun fetchSnapshot(): SyncOutcome {
         val manifest = get("snapshot.json") { JSONObject(it.string()) }
@@ -117,7 +122,7 @@ class SnapshotSync(
         }
     }
 
-    private fun persist(outcome: SyncOutcome) {
+    private fun persist(outcome: SyncOutcome, attemptedAt: Instant) {
         val status = when (outcome) {
             SyncOutcome.Updated -> "updated"
             SyncOutcome.UpToDate -> "up_to_date"
@@ -126,6 +131,7 @@ class SnapshotSync(
         }
         preferences.edit()
             .putString("outcome", status)
+            .putLong("attempted_at", attemptedAt.toEpochMilli())
             .putString("reason", (outcome as? SyncOutcome.Failed)?.reason)
             .apply()
     }

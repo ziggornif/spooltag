@@ -41,12 +41,15 @@ import java.util.Locale
 private val rgba = Regex("#?(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{8})")
 private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.FRANCE).withZone(ZoneOffset.UTC)
 
+private fun String.removeGrouping(): String = replace("\u202f", "")
+
 internal fun parseField(type: FieldType, text: String): FieldValue? {
     if (text.isBlank()) return null
-    fun number(part: String) = part.trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
+    fun number(part: String) = part.trim().removeGrouping().replace(',', '.')
+        .toDoubleOrNull()?.takeIf(Double::isFinite)
     return when (type) {
         FieldType.STRING -> FieldValue.Str(text)
-        FieldType.INT -> text.trim().toLongOrNull()?.let(FieldValue::IntV)
+        FieldType.INT -> text.trim().removeGrouping().toLongOrNull()?.let(FieldValue::IntV)
         FieldType.NUMBER -> number(text)?.let(FieldValue::Num)
         FieldType.COLOR_RGBA -> text.trim().takeIf(rgba::matches)?.removePrefix("#")
             ?.let { FieldValue.Rgba(it.hexToByteArray()) }
@@ -63,14 +66,14 @@ internal fun parseField(type: FieldType, text: String): FieldValue? {
 internal fun FieldDef.display(value: FieldValue?): String = when (value) {
     null -> "—"
     is FieldValue.Str -> value.value
-    is FieldValue.IntV -> value.value.toString()
+    is FieldValue.IntV -> if (name == "gtin") value.value.toString() else formatNumber(value.value)
     is FieldValue.Num -> formatNumber(value.value)
     is FieldValue.Bool -> if (value.value) "Oui" else "Non"
     is FieldValue.EnumV -> enumText(value.value)
     is FieldValue.EnumArr -> value.values.joinToString(", ", transform = ::enumText)
     is FieldValue.Timestamp -> dateFormat.format(Instant.ofEpochSecond(value.value))
     is FieldValue.Rgba -> "#" + value.value.toHexString()
-    is FieldValue.Lab -> "${value.l} ; ${value.a} ; ${value.b}"
+    is FieldValue.Lab -> "${formatNumber(value.l)} ; ${formatNumber(value.a)} ; ${formatNumber(value.b)}"
     is FieldValue.UuidV -> value.value.toString()
 }
 

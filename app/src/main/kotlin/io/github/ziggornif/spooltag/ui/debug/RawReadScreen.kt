@@ -35,6 +35,7 @@ import io.github.ziggornif.spooltag.ui.nfc.ReceiveTags
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.ziggornif.spooltag.ui.draft.formatNumber
 
 @Composable
 internal fun RawReadScreen(
@@ -101,19 +102,19 @@ internal fun RawReadScreen(
 private fun formatDump(content: TagContent, config: SpecConfig): String = buildString {
     val (blockSize, blockCount, icReference) = content.systemInfo
     appendLine("UID (MSB) : ${content.uidMsbFirst.toHexString(HexFormat.UpperCase)}")
-    appendLine("Blocs : $blockCount × $blockSize octets")
+    appendLine("Blocs : ${formatNumber(blockCount)} × ${formatNumber(blockSize)} octets")
     appendLine("Référence IC : ${icReference?.let { "0x%02X".format(it) } ?: "indisponible"}")
     val main = content.record?.readMain()
     val protection = main?.section?.values?.get("write_protection")
     val formattedProtection = protection?.let { formatValue(it, config.main.byName("write_protection")?.enumItems) }
     appendLine("write_protection : ${formattedProtection ?: "absent"} (${content.protection})")
-    appendLine("Blocs verrouillés : ${content.lockedBlocks.joinToString().ifEmpty { "aucun" }}")
+    appendLine("Blocs verrouillés : ${content.lockedBlocks.joinToString(transform = ::formatNumber).ifEmpty { "aucun" }}")
     val ccSize = if (content.image[0] == 0xe2.toByte()) 8 else 4
     appendLine("CC : ${content.image.copyOfRange(0, minOf(ccSize, content.image.size)).toHexString()}")
     content.formatError?.let { appendLine("Format non supporté : ${it.message}") }
     if (content.blank) appendLine("Aucun enregistrement OpenPrintTag")
     appendLine()
-    appendLine("Image (${content.image.size} octets)")
+    appendLine("Image (${formatNumber(content.image.size)} octets)")
     for (offset in content.image.indices step 16) {
         val row = content.image.copyOfRange(offset, minOf(offset + 16, content.image.size))
         appendLine("%04X  %s".format(offset, row.toHexString(HexFormat { bytes.byteSeparator = " " })))
@@ -136,13 +137,13 @@ private fun StringBuilder.appendSection(title: String, fields: FieldSet, decoded
 
 private fun formatValue(value: FieldValue, enumItems: Map<Int, String>?): String = when (value) {
     is FieldValue.Bool -> value.value.toString()
-    is FieldValue.IntV -> value.value.toString()
-    is FieldValue.Num -> value.value.toString()
+    is FieldValue.IntV -> formatNumber(value.value)
+    is FieldValue.Num -> formatNumber(value.value)
     is FieldValue.Str -> value.value
-    is FieldValue.EnumV -> enumItems?.get(value.value)?.let { "$it (${value.value})" } ?: value.value.toString()
-    is FieldValue.EnumArr -> value.values.joinToString { enumItems?.get(it) ?: it.toString() }
-    is FieldValue.Timestamp -> value.value.toString()
+    is FieldValue.EnumV -> enumItems?.get(value.value)?.let { "$it (${formatNumber(value.value)})" } ?: formatNumber(value.value)
+    is FieldValue.EnumArr -> value.values.joinToString { enumItems?.get(it) ?: formatNumber(it) }
+    is FieldValue.Timestamp -> formatNumber(value.value)
     is FieldValue.Rgba -> "#${value.value.toHexString()}"
-    is FieldValue.Lab -> "${value.l}, ${value.a}, ${value.b}"
+    is FieldValue.Lab -> "${formatNumber(value.l)} ; ${formatNumber(value.a)} ; ${formatNumber(value.b)}"
     is FieldValue.UuidV -> value.value.toString()
 }

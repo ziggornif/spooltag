@@ -29,6 +29,9 @@ import io.github.ziggornif.spooltag.data.SyncOutcome
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import kotlinx.coroutines.launch
+import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -52,15 +55,13 @@ internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
                 date?.let { "Base de matériaux du $it" } ?: "Base de matériaux",
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (info != null) Text("${info.materialCount} matériaux", color = secondary)
-            val sync = when (val outcome = state.outcome) {
-                null -> "Aucune synchronisation"
-                SyncOutcome.Updated -> "Base mise à jour"
-                SyncOutcome.UpToDate -> "Base déjà à jour"
-                SyncOutcome.Incompatible -> "Format de la nouvelle base incompatible. La base actuelle reste disponible."
-                is SyncOutcome.Failed -> "Synchronisation échouée (${outcome.reason}). La base actuelle reste disponible."
+            if (info != null) Text("${formatNumber(info.materialCount)} matériaux", color = secondary)
+            val (message, detail) = syncStatus(state.outcome)
+            Text(message, color = secondary)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = secondary) }
+            state.attemptedAt?.let {
+                Text(lastAttemptLabel(it), style = MaterialTheme.typography.bodySmall, color = secondary)
             }
-            Text(sync, color = secondary)
             PillButton(
                 if (state.refreshing) "Actualisation…" else "Rafraîchir la base",
                 Modifier.fillMaxWidth(),
@@ -93,4 +94,28 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
+}
+
+internal data class SyncStatus(val message: String, val detail: String? = null)
+
+internal fun syncStatus(outcome: SyncOutcome?): SyncStatus = when (outcome) {
+    null -> SyncStatus("Aucune synchronisation")
+    SyncOutcome.Updated -> SyncStatus("Base mise à jour")
+    SyncOutcome.UpToDate -> SyncStatus("Base déjà à jour")
+    SyncOutcome.Incompatible -> SyncStatus("Une nouvelle version de l’application est nécessaire pour cette base")
+    is SyncOutcome.Failed -> SyncStatus(
+        "Base en ligne indisponible pour le moment. La base embarquée reste utilisée.",
+        outcome.reason.takeIf { it.isNotBlank() }?.let { "Détail : $it" },
+    )
+}
+
+internal fun lastAttemptLabel(
+    instant: Instant,
+    zone: ZoneId = ZoneId.systemDefault(),
+    today: LocalDate = LocalDate.now(zone),
+): String {
+    val attempt = instant.atZone(zone)
+    val pattern = if (attempt.toLocalDate() == today) "HH:mm" else "dd/MM/uuuu HH:mm"
+    val date = attempt.format(DateTimeFormatter.ofPattern(pattern))
+    return if (attempt.toLocalDate() == today) "Dernière tentative : aujourd’hui $date" else "Dernière tentative : $date"
 }

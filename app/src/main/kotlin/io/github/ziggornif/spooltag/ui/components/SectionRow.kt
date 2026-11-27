@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import io.github.ziggornif.spooltag.ui.draft.formatNumber
 
 @Composable
 internal fun SectionRow(title: String, summary: String, modifiedCount: Int, onClick: () -> Unit) {
@@ -30,7 +31,7 @@ internal fun SectionRow(title: String, summary: String, modifiedCount: Int, onCl
                 }
                 if (modifiedCount > 0) {
                     Text(
-                        if (modifiedCount == 1) "1 champ modifié" else "$modifiedCount champs modifiés",
+                        if (modifiedCount == 1) "1 champ modifié" else "${formatNumber(modifiedCount)} champs modifiés",
                         color = SpoolTagTheme.colors.accentText,
                         style = MaterialTheme.typography.bodySmall,
                     )
