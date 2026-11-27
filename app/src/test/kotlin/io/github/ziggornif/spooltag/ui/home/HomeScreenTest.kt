@@ -2,6 +2,9 @@ package io.github.ziggornif.spooltag.ui.home
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +27,15 @@ class HomeScreenTest {
     @Test fun homeShowsLogo() {
         compose.setContent { SpoolTagTheme { HomeScreen {} } }
         compose.onNodeWithContentDescription("SpoolTag").assertIsDisplayed()
+    }
+
+    @Test fun homeHeroUsesPhoneRingsIllustration() {
+        compose.setContent { SpoolTagTheme { HomeScreen {} } }
+        val insideHero = hasAnyAncestor(hasTestTag("homeScanHero"))
+        compose.onNode(insideHero and hasTestTag("phoneRingsIllustration"), useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose.onNode(insideHero and hasContentDescription("SpoolTag"), useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test fun homeShowsLastSpool() {

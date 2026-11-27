@@ -17,15 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.data.LastSpool
 import io.github.ziggornif.spooltag.ui.brand.SpooltagLogo
+import io.github.ziggornif.spooltag.ui.components.PhoneRingsIllustration
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.ProgressBar
-import io.github.ziggornif.spooltag.ui.components.ScanIllustration
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -68,14 +69,9 @@ internal fun HomeScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Surface(shape = MaterialTheme.shapes.extraLarge) {
+            Surface(modifier = Modifier.testTag("homeScanHero"), shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ScanIllustration(
-                        progress = null,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).size(120.dp),
-                        animateWaiting = false,
-                        contentDescription = null,
-                    )
+                    PhoneRingsIllustration(Modifier.align(Alignment.CenterHorizontally))
                     Text("Scanner une bobine", style = MaterialTheme.typography.headlineLarge)
                     Text(
                         "Approche le téléphone de la bobine",
