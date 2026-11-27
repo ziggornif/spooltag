@@ -35,7 +35,8 @@ Irreversible and password-protected samples are still needed. Use a baseline **L
 
 ## Offline library and snapshot refresh
 
-- [ ] Install without launching SpoolTag, enable airplane mode, then open it for the first time. Use **Écrire une bobine** → **Rechercher une marque ou un matériau**, search for Prusament and select a result. **Expected** — Results appear offline and selecting one pre-fills **Vérifier la bobine**.
+- [x] Install without launching SpoolTag, enable airplane mode, then open it for the first time. Use **Écrire une bobine** → **Rechercher une marque ou un matériau**, search for Prusament and select a result. **Expected** — Results appear offline and selecting one pre-fills **Vérifier la bobine**.
+  **Observed on 2026-11-27** (Fairphone 6, airplane mode): "prusament petg orange" returned 3 Prusament PETG results, "PLA générique" returned the generic template, and selecting a material pre-filled **Vérifier la bobine**. Same session: the NFC-off banner with **Réglages NFC** showed on **Lire un tag**, and a nozzle min above max disabled **Écrire sur un tag** with a red message at the bottom of the screen (UX: not shown next to the field yet).
 - [ ] After the repository is public and a newer, changed `db-snapshot` is available, use an installation with the older embedded snapshot. Record the date and material count in **Réglages**, restore connectivity, tap **Rafraîchir la base**, and look up a material added or changed in the published snapshot. **Expected** — **Base mise à jour** appears, the displayed snapshot date reflects the new build, and the library shows the published change. A second refresh with the same snapshot shows **Base déjà à jour**.
 
 ## Public repository
