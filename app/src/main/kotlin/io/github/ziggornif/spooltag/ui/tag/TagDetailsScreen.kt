@@ -1,94 +1,213 @@
 package io.github.ziggornif.spooltag.ui.tag
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.nfc.Protection
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.opt.spec.FieldSet
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
-import io.github.ziggornif.spooltag.ui.ColorSwatch
+import io.github.ziggornif.spooltag.ui.components.PillButton
+import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
+import io.github.ziggornif.spooltag.ui.components.StatTile
 import io.github.ziggornif.spooltag.ui.draft.displayWithUnit
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.draft.isPresent
 import io.github.ziggornif.spooltag.ui.nfc.IRREVERSIBLE_MESSAGE
 import io.github.ziggornif.spooltag.ui.nfc.UNKNOWN_PROTECTION_MESSAGE
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import kotlin.math.PI
+import kotlin.math.roundToLong
 
 @Composable
 internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -> Unit, onReuse: () -> Unit) {
     val record = checkNotNull(content.record)
     val main = record.readMain()
     val aux = record.readAux()
-    val remaining = totalWeight(main.section.values)?.minus(
-        weight(aux?.section?.values?.get("consumed_weight")) ?: 0.0,
-    )
+    val values = main.section.values
+    val total = totalWeight(values)
+    val remaining = total?.takeUnless { main.corrupt || aux?.corrupt == true }
+        ?.minus(weight(aux?.section?.values?.get("consumed_weight")) ?: 0.0)
     val unknown = main.section.unknown.size + (aux?.section?.unknown?.size ?: 0)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Matériau", style = MaterialTheme.typography.titleLarge)
-        if (main.corrupt) Text("Les données du matériau sont illisibles.")
-        val identity = listOf("brand_name", "material_name", "primary_color")
-        val mainValues = main.section.values - "write_protection"
-        TagFields(mainValues, spec.main, identity + (mainValues.keys - identity.toSet()))
-        val protection = when (content.protection) {
-            Protection.NONE -> "Aucune"
-            Protection.IRREVERSIBLE -> "Irréversible"
-            Protection.PROTECT_PAGE_UNLOCKABLE -> "Mot de passe requis"
-            Protection.UNKNOWN -> "Inconnue"
-        }
-        if (main.section.values["write_protection"].isPresent()) {
-            Text("${fieldLabel("write_protection").name} · $protection")
+        TagCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                TagSwatch(values["primary_color"], 64)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text((values["material_name"] as? FieldValue.Str)?.value.orEmpty()
+                        .ifBlank { "Bobine scannée" }, style = MaterialTheme.typography.headlineLarge)
+                    val identity = listOfNotNull(
+                        (values["brand_name"] as? FieldValue.Str)?.value,
+                        values["material_type"]?.let { spec.main.byName("material_type")?.displayWithUnit(it) },
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
+                    if (identity.isNotEmpty()) Text(identity, color = colors.onSurfaceVariant)
+                }
+            }
+            Surface(shape = CircleShape, color = colors.surfaceVariant) {
+                Text(protectionBadge(content.protection), Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium, color = SpoolTagTheme.colors.accentText)
+            }
         }
 
-        Text("Suivi de la bobine", style = MaterialTheme.typography.titleLarge)
-        when {
-            aux == null -> Text("Ce tag n’a pas de zone auxiliaire")
-            aux.corrupt -> Text("Les données de suivi sont illisibles.")
-            aux.section.values.values.none { it.isPresent() } && aux.section.unknown.isEmpty() ->
-                Text("Aucune donnée de suivi")
-            else -> TagFields(aux.section.values, spec.aux)
+        TagCard {
+            if (remaining != null) {
+                Text("${formatNumber(remaining)} g", style = MaterialTheme.typography.displaySmall)
+                Text("restants sur ${formatNumber(total)} g", color = colors.onSurfaceVariant)
+                if (total > 0) {
+                    LinearProgressIndicator(
+                        progress = { (remaining / total).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                        trackColor = colors.surfaceVariant,
+                    )
+                }
+                estimatedMeters(values, remaining)?.let {
+                    Text("Environ $it m de filament", color = colors.onSurfaceVariant)
+                }
+            }
+            if (main.corrupt) Text("Les données du matériau sont illisibles.")
+            if (aux == null) Text("Ce tag n’a pas de zone auxiliaire")
+            if (aux?.corrupt == true) Text("Les données de suivi sont illisibles.")
+            PillButton("Mettre à jour le poids", Modifier.fillMaxWidth(), aux != null && !aux.corrupt, onAux)
         }
-        if (remaining != null && !main.corrupt && aux?.corrupt != true) {
-            val label = fieldLabel("remaining_weight")
-            Text("${label.name} · ${formatNumber(remaining)} ${label.unit}")
+
+        val stats = listOfNotNull(
+            temperatureRange(values, "print")?.let { "Buse" to it },
+            temperatureRange(values, "bed")?.let { "Plateau" to it },
+            values["manufactured_date"]?.let { value ->
+                spec.main.byName("manufactured_date")?.let { "Fabriquée le" to it.displayWithUnit(value) }
+            },
+            values["density"]?.let { value ->
+                spec.main.byName("density")?.let { fieldLabel("density").name to it.displayWithUnit(value) }
+            },
+        )
+        for (pair in stats.chunked(2)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((label, value) in pair) StatTile(label, value, Modifier.weight(1f))
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
-        Text(if (unknown == 1) "1 champ inconnu conservé" else "$unknown champs inconnus conservés")
-        Button(onClick = onAux, enabled = aux != null && !aux.corrupt) { Text("Mettre à jour le suivi") }
+
         when (content.protection) {
-            Protection.IRREVERSIBLE -> Text(IRREVERSIBLE_MESSAGE)
-            Protection.UNKNOWN -> Text(UNKNOWN_PROTECTION_MESSAGE)
-            else -> OutlinedButton(onClick = onReuse) { Text("Réutiliser pour un autre matériau") }
+            Protection.IRREVERSIBLE -> Text(IRREVERSIBLE_MESSAGE, color = colors.onSurfaceVariant)
+            Protection.UNKNOWN -> Text(UNKNOWN_PROTECTION_MESSAGE, color = colors.onSurfaceVariant)
+            else -> TagAction("Réutiliser pour un autre filament", onReuse)
+        }
+        TagAction("Toutes les données du tag", { expanded = !expanded }, expanded)
+        if (expanded) {
+            TagCard {
+                Text("Matériau", style = MaterialTheme.typography.titleMedium)
+                TagFields(values, spec.main)
+                if (aux != null && !aux.corrupt) {
+                    Text("Suivi de la bobine", style = MaterialTheme.typography.titleMedium)
+                    if (aux.section.values.values.none { it.isPresent() } && aux.section.unknown.isEmpty()) {
+                        Text("Aucune donnée de suivi")
+                    } else {
+                        TagFields(aux.section.values, spec.aux)
+                    }
+                }
+                Text(if (unknown == 1) "1 champ inconnu conservé" else "$unknown champs inconnus conservés",
+                    color = colors.onSurfaceVariant)
+            }
         }
     }
 }
 
 @Composable
-private fun TagFields(values: Map<String, FieldValue>, fields: FieldSet, order: Iterable<String> = values.keys) {
-    for (name in order) {
-        val value = values[name] ?: continue
+private fun TagCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+private fun TagAction(title: String, onClick: () -> Unit, expanded: Boolean? = null) {
+    val modifier = if (expanded == null) Modifier else Modifier.semantics {
+        stateDescription = if (expanded) "Développé" else "Réduit"
+    }
+    Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(
+                when (expanded) {
+                    true -> "⌃"
+                    false -> "⌄"
+                    null -> "›"
+                },
+                modifier = Modifier.clearAndSetSemantics {},
+                color = SpoolTagTheme.colors.accentText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TagFields(values: Map<String, FieldValue>, fields: FieldSet) {
+    for ((name, value) in values) {
         if (!value.isPresent()) continue
         val field = fields.byName(name) ?: continue
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (value is FieldValue.Rgba) ColorSwatch("#" + value.value.toHexString())
+            if (value is FieldValue.Rgba) TagSwatch(value, 24)
             Text("${fieldLabel(name).name} · ${field.displayWithUnit(value)}")
         }
     }
+}
+
+@Composable
+private fun TagSwatch(value: FieldValue?, size: Int) {
+    val color = (value as? FieldValue.Rgba)?.value?.takeIf { it.size == 4 }?.let {
+        Color(it[0].toUByte().toInt(), it[1].toUByte().toInt(), it[2].toUByte().toInt(), it[3].toUByte().toInt())
+    }
+    SpoolSwatch(color, size.dp, transparent = color != null && color.alpha < 1f)
+}
+
+internal fun protectionBadge(protection: Protection): String = when (protection) {
+    Protection.NONE -> "Réutilisable"
+    Protection.PROTECT_PAGE_UNLOCKABLE -> "Protégé par mot de passe"
+    Protection.IRREVERSIBLE -> "Verrouillé"
+    Protection.UNKNOWN -> "Protection inconnue"
+}
+
+private fun temperatureRange(main: Map<String, FieldValue>, kind: String): String? =
+    listOfNotNull(weight(main["min_${kind}_temperature"]), weight(main["max_${kind}_temperature"]))
+        .distinct().joinToString("–", transform = ::formatNumber).takeIf { it.isNotEmpty() }?.let { "$it °C" }
+
+internal fun estimatedMeters(main: Map<String, FieldValue>, remaining: Double): Long? {
+    if (!remaining.isFinite() || remaining < 0) return null
+    val length = weight(main["actual_full_length"])?.takeIf { it > 0 }
+    val actualWeight = weight(main["actual_netto_full_weight"])?.takeIf { it > 0 }
+    val meters = if (length != null && actualWeight != null) {
+        remaining * length / actualWeight / 1000
+    } else {
+        val density = weight(main["density"])?.takeIf { it > 0 } ?: return null
+        // OpenPrintTag specifies 1.75 mm when filament diameter is absent.
+        val diameter = (weight(main["filament_diameter"]) ?: 1.75).takeIf { it > 0 } ?: return null
+        val radius = diameter / 2
+        remaining / (density * PI * radius * radius)
+    }
+    return meters.takeIf { it.isFinite() }?.roundToLong()
 }
 
 internal fun totalWeight(main: Map<String, FieldValue>): Double? =

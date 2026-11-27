@@ -24,6 +24,7 @@ import io.github.ziggornif.spooltag.BuildConfig
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.data.SnapshotSync
+import io.github.ziggornif.spooltag.ui.components.TopBar
 import io.github.ziggornif.spooltag.ui.nfc.ScanScreen
 import io.github.ziggornif.spooltag.ui.nfc.TagOperation
 import io.github.ziggornif.spooltag.ui.nfc.TagOperationViewModel
@@ -67,15 +68,17 @@ internal fun SpooltagApp(reader: NfcReaderController) {
         val route = entry?.destination?.route ?: "home"
         Scaffold(
             topBar = {
-                if (route != "home" && route != LIBRARY_ROUTE && route != "library/reuse") TopAppBar(
+                if (route == "tag" || route == "tag/aux") {
+                    TopBar(if (route == "tag") "Bobine scannée" else "Mettre à jour le poids",
+                        onBack = { nav.navigateUp() })
+                } else if (route != "home" && route != LIBRARY_ROUTE && route != "library/reuse") TopAppBar(
                     title = {
                         Text(when (route) {
                             DRAFT_ROUTE -> "Vérifier la bobine"
                             "scan/write" -> "Écrire sur un tag"
                             "scan/read" -> "Lire un tag"
                             "scan/reuse" -> "Réutiliser un tag"
-                            "scan/aux", "tag/aux" -> "Mettre à jour le suivi"
-                            "tag" -> "Contenu du tag"
+                            "scan/aux" -> "Mettre à jour le suivi"
                             "settings" -> "Réglages"
                             "debug" -> "Lecture brute (debug)"
                             else -> stringResource(R.string.app_name)

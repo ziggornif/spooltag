@@ -2,16 +2,19 @@ package io.github.ziggornif.spooltag.ui.tag
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,109 +28,203 @@ import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.ui.components.DashedAddButton
+import io.github.ziggornif.spooltag.ui.components.PillButton
+import io.github.ziggornif.spooltag.ui.components.SegmentedTabs
+import io.github.ziggornif.spooltag.ui.components.StatTile
 import io.github.ziggornif.spooltag.ui.draft.TimestampEditor
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.draft.parseField
 import io.github.ziggornif.spooltag.ui.nfc.auxPatch
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+
+private enum class WeightMode(val label: String, val field: String) {
+    WEIGH("Je la pèse", "Poids sur la balance (g)"),
+    REMAINING("Restant", "Poids restant (g)"),
+    CONSUMED("Consommé", "Poids consommé (g)"),
+}
 
 @Composable
 internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Section) -> Unit) {
     val record = checkNotNull(content.record)
     val original = checkNotNull(record.readAux()).section.values
-    val total = totalWeight(record.readMain().section.values)
+    val main = record.readMain().section.values
+    val total = totalWeight(main)?.takeIf { it.isFinite() && it >= 0 }
+    val knownTare = weight(main["empty_container_weight"])?.takeIf { it.isFinite() && it > 0 }
+    val brand = (main["brand_name"] as? FieldValue.Str)?.value.orEmpty()
+    val emptySpool = listOf("Bobine vide", brand).filter { it.isNotBlank() }.joinToString(" ")
+    val originalConsumed = weight(original["consumed_weight"])
+    var mode by remember(content) { mutableStateOf(WeightMode.WEIGH) }
+    var weightInput by remember(content) { mutableStateOf<String?>(null) }
+    var tareInput by remember(content) { mutableStateOf("") }
+    var carriedConsumed by remember(content) { mutableStateOf(originalConsumed) }
     var edits by remember(content) { mutableStateOf(emptyMap<String, FieldValue>()) }
     var errors by remember(content) { mutableStateOf(emptySet<String>()) }
-    var showRemaining by remember(content) { mutableStateOf(false) }
-    var weightInput by remember(content) { mutableStateOf<String?>(null) }
-    val consumed = weight(edits["consumed_weight"] ?: original["consumed_weight"])
-    val displayed = if (showRemaining) checkNotNull(total) - (consumed ?: 0.0) else consumed
+    var purchaseExpanded by remember(content) {
+        mutableStateOf(listOf("purchase_time", "purchase_price", "purchase_currency").any { it in original })
+    }
+
+    val tare = knownTare ?: parseWeight(tareInput)?.takeIf { it > 0 }
+    val displayed = weightInput ?: when (mode) {
+        WeightMode.WEIGH -> null
+        WeightMode.REMAINING -> total?.minus(carriedConsumed ?: 0.0)
+        WeightMode.CONSUMED -> carriedConsumed
+    }?.let(::formatNumber).orEmpty()
+    val activeInput = weightInput?.takeUnless { it.isBlank() && carriedConsumed == null }
+    val input = activeInput?.let(::parseWeight)
+    val consumed = if (activeInput == null) carriedConsumed else when (mode) {
+        WeightMode.WEIGH -> if (total != null && tare != null && input != null) total - (input - tare) else null
+        WeightMode.REMAINING -> if (total != null && input != null) total - input else null
+        WeightMode.CONSUMED -> input
+    }
+    val remaining = total?.minus(consumed ?: 0.0)?.takeIf { consumed != null || activeInput == null }
+    val tareError = mode == WeightMode.WEIGH && knownTare == null && tare == null &&
+        (tareInput.isNotBlank() || !weightInput.isNullOrBlank())
+    val weightError = when {
+        activeInput != null && input == null -> "Saisis un poids valide"
+        remaining != null && remaining < 0 -> "Le poids restant ne peut pas être négatif"
+        remaining != null && remaining > total -> "Le poids restant dépasse le poids total"
+        consumed != null && consumed < 0 -> "Le poids consommé ne peut pas être négatif"
+        else -> null
+    }
+
     fun change(name: String, value: FieldValue?, valid: Boolean) {
         errors = if (valid) errors - name else errors + name
         if (valid) edits = if (value == null) edits - name else edits + (name to value)
     }
-    val patch = auxPatch(original, edits)
+    val weightEdit = if (consumed != null && consumed != originalConsumed) {
+        mapOf("consumed_weight" to FieldValue.Num(consumed))
+    } else emptyMap()
+    val patch = auxPatch(original, edits + weightEdit)
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AuxTextField(
-            if (showRemaining) "remaining_weight" else "consumed_weight",
-            weightInput ?: displayed?.let(::formatNumber).orEmpty(),
-            if ("consumed_weight" in errors) "Saisis un poids valide" else null,
-            KeyboardType.Decimal,
-        ) { text ->
-            weightInput = text
-            val number = weight(parseField(FieldType.NUMBER, text))
-            val converted = number?.let { if (showRemaining) checkNotNull(total) - it else it }
-            if (text.isBlank() && original["consumed_weight"] == null) change("consumed_weight", null, true)
-            else change("consumed_weight", converted?.let(FieldValue::Num),
-                converted != null && converted >= 0 && (!showRemaining || number >= 0))
-        }
-        if (total != null) {
-            TextButton(enabled = "consumed_weight" !in errors, onClick = {
-                showRemaining = !showRemaining
-                weightInput = null
-            }) {
-                Text("Saisir le ${fieldLabel(if (showRemaining) "consumed_weight" else "remaining_weight").name.lowercase()}")
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SegmentedTabs(WeightMode.entries.map { it.label }, mode.ordinal) { index ->
+                if (index != mode.ordinal) {
+                    if (weightError == null && !tareError) carriedConsumed = consumed
+                    mode = WeightMode.entries[index]
+                    weightInput = null
+                }
             }
-        }
-
-        for (name in listOf("storage_location", "purchase_price", "purchase_currency")) {
-            val field = checkNotNull(spec.aux.byName(name))
-            val initial = original[name]
-            var text by remember(content) {
-                mutableStateOf(when (initial) {
-                    is FieldValue.Str -> initial.value
-                    else -> weight(initial)?.let(::formatNumber).orEmpty()
-                })
+            if (total == null && mode != WeightMode.CONSUMED) {
+                Text("Le poids total du filament est inconnu", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val message = when (name) {
-                "storage_location" -> "8 octets maximum"
-                "purchase_currency" -> "Saisis un code de devise à trois lettres"
-                else -> "Saisis un prix valide"
-            }
-            AuxTextField(name, text, message.takeIf { name in errors },
-                if (field.type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text) { newText ->
-                text = newText
-                when (name) {
-                    "storage_location" -> change(name, FieldValue.Str(text), text.encodeToByteArray().size <= 8)
-                    "purchase_currency" -> change(name, FieldValue.Str(text.uppercase()),
-                        text.isEmpty() || text.matches(Regex("[A-Za-z]{3}")))
-                    else -> {
-                        val price = parseField(field.type, text)
-                        change(name, price, text.isBlank() && initial == null || (weight(price) ?: -1.0) >= 0)
+            AuxTextField(mode.field, displayed, weightError, KeyboardType.Decimal,
+                enabled = total != null || mode == WeightMode.CONSUMED) { weightInput = it }
+            if (mode == WeightMode.WEIGH) {
+                if (knownTare != null) {
+                    Text("$emptySpool : ${formatNumber(knownTare)} g, lue sur le tag",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    AuxTextField("$emptySpool (g)", tareInput,
+                        "Saisis le poids de la bobine vide".takeIf { tareError }, KeyboardType.Decimal) {
+                        tareInput = it
                     }
                 }
             }
-        }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatTile("Restant", grams(remaining), Modifier.weight(1f))
+                StatTile("Consommé", grams(consumed ?: 0.0.takeIf { activeInput == null }), Modifier.weight(1f))
+            }
 
-        TimestampEditor(
-            (edits["purchase_time"] ?: original["purchase_time"]) as? FieldValue.Timestamp,
-            fieldLabel("purchase_time").name,
-            clearable = false,
-        ) { value ->
-            if (value != null) change("purchase_time", value, true)
+            for (name in if (purchaseExpanded) listOf("storage_location", "purchase_price", "purchase_currency")
+                else listOf("storage_location")) {
+                val field = checkNotNull(spec.aux.byName(name))
+                val initial = original[name]
+                var text by remember(content) {
+                    mutableStateOf(when (initial) {
+                        is FieldValue.Str -> initial.value
+                        else -> weight(initial)?.let(::formatNumber).orEmpty()
+                    })
+                }
+                val message = when (name) {
+                    "storage_location" -> "8 octets maximum"
+                    "purchase_currency" -> "Saisis un code de devise à trois lettres"
+                    else -> "Saisis un prix valide"
+                }
+                AuxTextField(if (name == "storage_location") "Emplacement (facultatif)" else fieldLabel(name).name,
+                    text, message.takeIf { name in errors },
+                    if (field.type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text,
+                    counter = if (name == "storage_location") "${text.encodeToByteArray().size} / 8" else null,
+                ) { newText ->
+                    text = newText
+                    when (name) {
+                        "storage_location" -> change(name, FieldValue.Str(text), text.encodeToByteArray().size <= 8)
+                        "purchase_currency" -> change(name, FieldValue.Str(text.uppercase()),
+                            text.isEmpty() || text.matches(Regex("[A-Za-z]{3}")))
+                        else -> {
+                            val price = parseField(field.type, text)
+                            change(name, price, text.isBlank() && initial == null || (weight(price) ?: -1.0) >= 0)
+                        }
+                    }
+                }
+            }
+
+            if (!purchaseExpanded) {
+                DashedAddButton("Ajouter la date et le prix d’achat") { purchaseExpanded = true }
+            } else TimestampEditor(
+                (edits["purchase_time"] ?: original["purchase_time"]) as? FieldValue.Timestamp,
+                fieldLabel("purchase_time").name,
+                clearable = false,
+            ) { value ->
+                if (value != null) change("purchase_time", value, true)
+            }
         }
-        Button(enabled = patch.values.isNotEmpty() && errors.isEmpty(), onClick = { onSave(patch) }) {
-            Text("Écrire le suivi")
+        Surface {
+            PillButton(
+                "Écrire sur le tag",
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                enabled = patch.values.isNotEmpty() && errors.isEmpty() && weightError == null && !tareError,
+            ) { onSave(patch) }
         }
     }
 }
 
+private fun parseWeight(text: String): Double? =
+    weight(parseField(FieldType.NUMBER, text))
+
+private fun grams(value: Double?): String = value?.let { "${formatNumber(it)} g" } ?: "—"
+
 @Composable
-private fun AuxTextField(name: String, text: String, error: String?, keyboard: KeyboardType, edit: (String) -> Unit) {
-    val label = fieldLabel(name)
-    val title = label.unit?.let { "${label.name} ($it)" } ?: label.name
+private fun AuxTextField(
+    title: String,
+    text: String,
+    error: String?,
+    keyboard: KeyboardType,
+    counter: String? = null,
+    enabled: Boolean = true,
+    edit: (String) -> Unit,
+) {
+    val accent = SpoolTagTheme.colors.accentText
+    val fieldColor = MaterialTheme.colorScheme.surfaceVariant
     OutlinedTextField(
         value = text,
         onValueChange = edit,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(title) },
         singleLine = true,
+        enabled = enabled,
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = if (error != null || counter != null) {
+            {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(error.orEmpty(), Modifier.weight(1f))
+                    if (counter != null) Text(counter)
+                }
+            }
+        } else null,
+        shape = MaterialTheme.shapes.small,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = fieldColor,
+            unfocusedContainerColor = fieldColor,
+            focusedLabelColor = accent,
+            focusedBorderColor = accent,
+            cursorColor = accent,
+        ),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
