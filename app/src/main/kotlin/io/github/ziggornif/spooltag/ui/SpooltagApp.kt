@@ -175,6 +175,10 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                                 onDone = { nav.popBackStack("home", false) },
                                 onReadAgain = { nav.navigate("scan/read") { popUpTo("home") } },
                                 onBusy = { scanBusy = it },
+                                material = if (operation == TagOperation.AUX) {
+                                    tagFlow.details?.record?.readMain()?.section
+                                } else input,
+                                onCancel = { nav.navigateUp() },
                             )
                         }
                     }

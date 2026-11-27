@@ -30,6 +30,10 @@ enum class Protection { NONE, IRREVERSIBLE, PROTECT_PAGE_UNLOCKABLE, UNKNOWN }
 
 data class WriteResult(val writtenBlocks: List<Int>)
 
+data class WriteProgress(val phase: Phase, val written: Int, val total: Int) {
+    enum class Phase { Detected, Writing, Verifying }
+}
+
 class TagSession(private val transport: TagTransport, private val config: SpecConfig) {
     private val uid = transport.uidLsbFirst.copyOf()
     private val uidKey = uid.toList()
@@ -51,7 +55,7 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
         )
     }
 
-    fun writeNew(main: Section): WriteResult {
+    fun writeNew(main: Section, progress: (WriteProgress) -> Unit = {}): WriteResult {
         val instanceKey = config.main.byName(INSTANCE_UUID)?.key?.toLong()
         val fresh = main.copy(
             values = main.values - INSTANCE_UUID,
@@ -65,7 +69,7 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
                 instanceKey != null && key?.value == instanceKey
             },
         )
-        return perform(Operation.NEW, fresh) { snapshot ->
+        return perform(Operation.NEW, fresh, progress = progress) { snapshot ->
             val size = initializationSize(snapshot)
             if (parseRecord(snapshot.image) != null) throw TagNotBlank()
             val blank = try {
@@ -78,19 +82,20 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
         }
     }
 
-    fun updateAux(aux: Section): WriteResult = perform(Operation.AUX, aux) { snapshot ->
-        val record = parseRecord(snapshot.image) ?: throw NoAuxRegion()
-        if (record.aux == null) throw NoAuxRegion()
-        val current = checkNotNull(record.readAux()).section
-        val unknown = current.unknown + aux.unknown.filter { addition ->
-            current.unknown.none { it.key.contentEquals(addition.key) }
+    fun updateAux(aux: Section, progress: (WriteProgress) -> Unit = {}): WriteResult =
+        perform(Operation.AUX, aux, progress = progress) { snapshot ->
+            val record = parseRecord(snapshot.image) ?: throw NoAuxRegion()
+            if (record.aux == null) throw NoAuxRegion()
+            val current = checkNotNull(record.readAux()).section
+            val unknown = current.unknown + aux.unknown.filter { addition ->
+                current.unknown.none { it.key.contentEquals(addition.key) }
+            }
+            val updated = Section(current.values + aux.values, unknown, aux.untouchedRaw + current.untouchedRaw)
+            Target(record.withAux(updated).image)
         }
-        val updated = Section(current.values + aux.values, unknown, aux.untouchedRaw + current.untouchedRaw)
-        Target(record.withAux(updated).image)
-    }
 
-    fun reuse(newMain: Section, password: ByteArray?): WriteResult =
-        perform(Operation.REUSE, newMain, password) { snapshot ->
+    fun reuse(newMain: Section, password: ByteArray?, progress: (WriteProgress) -> Unit = {}): WriteResult =
+        perform(Operation.REUSE, newMain, password, progress) { snapshot ->
             val record = parseRecord(snapshot.image) ?: throw NoOptRecord()
             val needsPassword = when (protection(record)) {
                 Protection.IRREVERSIBLE, Protection.UNKNOWN -> throw TagNotReusable()
@@ -106,6 +111,7 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
         operation: Operation,
         section: Section,
         password: ByteArray? = null,
+        progress: (WriteProgress) -> Unit,
         prepare: (Snapshot) -> Target,
     ): WriteResult = synchronized(pendingWrites) {
         val pending = pendingWrites[uidKey]
@@ -129,6 +135,11 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
         }
         val blockSize = current.info.blockSize
         val blocks = diffBlocks(current.image, target.image, blockSize)
+        fun report(phase: WriteProgress.Phase, written: Int) {
+            // An observer failure must not interrupt a write or affect retry bookkeeping.
+            runCatching { progress(WriteProgress(phase, written, blocks.size)) }
+        }
+        report(WriteProgress.Phase.Detected, 0)
         if (pending != null && !pending.blocks.containsAll(blocks)) {
             // Another writer changed bytes outside the original write. Preserve those bytes.
             throw IncompleteWrite(target.image)
@@ -141,7 +152,11 @@ class TagSession(private val transport: TagTransport, private val config: SpecCo
             if (target.needsPassword) authenticate(checkNotNull(password))
             try {
                 probe(current, blocks.first())
-                for (block in blocks) writeBlock(block, blockBytes(target.image, blockSize, block))
+                for ((index, block) in blocks.withIndex()) {
+                    writeBlock(block, blockBytes(target.image, blockSize, block))
+                    report(WriteProgress.Phase.Writing, index + 1)
+                }
+                report(WriteProgress.Phase.Verifying, blocks.size)
                 val first = blocks.first()
                 val count = blocks.last() - first + 1
                 val actual = readBlocks(first, count, blockSize)

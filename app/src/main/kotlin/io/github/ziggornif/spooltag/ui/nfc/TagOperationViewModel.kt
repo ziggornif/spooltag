@@ -9,6 +9,7 @@ import io.github.ziggornif.spooltag.nfc.TagSession
 import io.github.ziggornif.spooltag.nfc.TagTransport
 import io.github.ziggornif.spooltag.nfc.UnsupportedTag
 import io.github.ziggornif.spooltag.nfc.WrongPassword
+import io.github.ziggornif.spooltag.nfc.WriteProgress
 import io.github.ziggornif.spooltag.opt.container.NoOptRecord
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -41,6 +42,12 @@ internal class TagOperationViewModel(
     private var password: ByteArray? = null
     private val current = MutableStateFlow<ScanState>(ScanState.Waiting)
     val state = current.asStateFlow()
+    private val currentProgress = MutableStateFlow<WriteProgress?>(null)
+    val progress = currentProgress.asStateFlow()
+
+    private fun reportProgress(progress: WriteProgress) {
+        currentProgress.value = progress
+    }
 
     val canScan: Boolean
         get() = when (val value = current.value) {
@@ -55,6 +62,7 @@ internal class TagOperationViewModel(
     ): ScanState {
         val before = current.value
         if (!canScan || !current.compareAndSet(before, ScanState.Working)) return current.value
+        currentProgress.value = null
         val result = try {
             val expected = pendingUid ?: expectedUid
             if (expected != null && !expected.contentEquals(uidMsbFirst)) ScanState.DifferentTag
@@ -93,11 +101,11 @@ internal class TagOperationViewModel(
         TagOperation.WRITE -> write(session, uid)
         TagOperation.AUX -> {
             session.updateAux(checkNotNull(input).copy(values = input.values - "workgroup",
-                untouchedRaw = emptyMap(), unknown = emptyList()))
+                untouchedRaw = emptyMap(), unknown = emptyList()), ::reportProgress)
             ScanState.Success()
         }
         TagOperation.REUSE -> {
-            session.reuse(checkNotNull(input), password)
+            session.reuse(checkNotNull(input), password, ::reportProgress)
             ScanState.Success()
         }
     }
@@ -110,7 +118,7 @@ internal class TagOperationViewModel(
             if (!content.image.isEmptyTagMemory()) return ScanState.Failure(NonEmptyTag())
         }
         return try {
-            session.writeNew(checkNotNull(input))
+            session.writeNew(checkNotNull(input), ::reportProgress)
             ScanState.Success()
         } catch (_: TagNotBlank) {
             ScanState.OfferReuse(session.read())
