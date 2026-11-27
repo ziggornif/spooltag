@@ -15,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -25,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.data.LastSpool
 import io.github.ziggornif.spooltag.ui.brand.SpooltagLogo
 import io.github.ziggornif.spooltag.ui.components.PillButton
+import io.github.ziggornif.spooltag.ui.components.ProgressBar
+import io.github.ziggornif.spooltag.ui.components.ScanIllustration
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -69,7 +70,12 @@ internal fun HomeScreen(
         ) {
             Surface(shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ScanIllustration(Modifier.align(Alignment.CenterHorizontally))
+                    ScanIllustration(
+                        progress = null,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).size(120.dp),
+                        animateWaiting = false,
+                        contentDescription = null,
+                    )
                     Text("Scanner une bobine", style = MaterialTheme.typography.headlineLarge)
                     Text(
                         "Approche le téléphone de la bobine",
@@ -140,10 +146,8 @@ private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
                 val total = spool.totalGrams
                 if (remaining != null && total != null && total > 0) {
                     Text("${formatNumber(remaining)} g restants", style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(
+                    ProgressBar(
                         progress = { (remaining / total).coerceIn(0.0, 1.0).toFloat() },
-                        modifier = Modifier.fillMaxWidth(),
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                 }
             }
@@ -163,20 +167,6 @@ private fun frenchRelativeTime(readAtMillis: Long): String {
     }
     return RelativeDateTimeFormatter.getInstance(ULocale.FRENCH)
         .format(amount.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
-}
-
-@Composable
-private fun ScanIllustration(modifier: Modifier) {
-    val accent = SpoolTagTheme.colors.accentText
-    val colors = MaterialTheme.colorScheme
-    Canvas(modifier.size(96.dp)) {
-        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(colors.surfaceVariant)
-        drawCircle(accent, radius = size.width * .34f, style = stroke)
-        drawCircle(accent, radius = size.width * .12f, style = stroke)
-        drawArc(accent, 210f, 100f, false, Offset(size.width * .23f, size.height * .23f),
-            Size(size.width * .54f, size.height * .54f), style = stroke)
-    }
 }
 
 @Composable

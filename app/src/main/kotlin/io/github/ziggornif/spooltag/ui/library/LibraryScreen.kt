@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.data.PackageRow
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.TopBar
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
@@ -88,7 +89,7 @@ fun LibraryScreen(
             }
             state.error?.let { Text(it, color = colors.error) }
             if (state.loading) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = colors.surfaceVariant)
+                ProgressBar()
                 Spacer(Modifier.weight(1f))
             } else {
                 val count = state.materials.size

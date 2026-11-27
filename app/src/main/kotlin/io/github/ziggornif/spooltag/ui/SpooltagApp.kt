@@ -11,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -21,7 +20,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.ziggornif.spooltag.BuildConfig
-import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.data.SnapshotSync
 import io.github.ziggornif.spooltag.ui.components.TopBar
@@ -55,7 +53,6 @@ private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}&reus
 private const val DRAFT_SECTION_ROUTE = "draft/section/{section}"
 private const val LIBRARY_ROUTE = "library?query={query}"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpooltagApp(reader: NfcReaderController) {
     val context = LocalContext.current
@@ -70,29 +67,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: "home"
         Scaffold(
-            topBar = {
-                if (route == "tag" || route == "tag/aux") {
-                    TopBar(if (route == "tag") "Bobine scannée" else "Mettre à jour le poids",
-                        onBack = { nav.navigateUp() })
-                } else if (route != "home" && route != LIBRARY_ROUTE && route != "library/reuse" &&
-                    route != DRAFT_ROUTE && route != DRAFT_SECTION_ROUTE
-                ) TopAppBar(
-                    title = {
-                        Text(when (route) {
-                            "scan/write" -> "Écrire sur un tag"
-                            "scan/read" -> "Lire un tag"
-                            "scan/reuse" -> "Réutiliser un tag"
-                            "scan/aux" -> "Mettre à jour le suivi"
-                            "settings" -> "Réglages"
-                            "debug" -> "Lecture brute (debug)"
-                            else -> stringResource(R.string.app_name)
-                        })
-                    },
-                    navigationIcon = {
-                        TextButton(enabled = !scanBusy, onClick = { nav.navigateUp() }) { Text("Retour") }
-                    },
-                )
-            },
+            topBar = { AppTopBar(route, backEnabled = !scanBusy, onBack = { nav.navigateUp() }) },
         ) { padding ->
             NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
                 composable("home") {
@@ -268,6 +243,24 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun AppTopBar(route: String, backEnabled: Boolean, onBack: () -> Unit) {
+    val title = when (route) {
+        "tag" -> "Bobine scannée"
+        "tag/aux" -> "Mettre à jour le poids"
+        "scan/write" -> "Écrire sur un tag"
+        "scan/read" -> "Lire un tag"
+        "scan/reuse" -> "Réutiliser un tag"
+        "scan/aux" -> "Mettre à jour le suivi"
+        "settings" -> "Réglages"
+        "debug" -> "Lecture brute (debug)"
+        else -> null
+    }
+    if (title != null) {
+        TopBar(title, onBack = onBack, backEnabled = backEnabled)
     }
 }
 

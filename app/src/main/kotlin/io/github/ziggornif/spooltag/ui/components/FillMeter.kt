@@ -2,8 +2,6 @@ package io.github.ziggornif.spooltag.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,12 +24,7 @@ internal fun FillMeter(used: Int, capacity: Int) {
         },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier.fillMaxWidth(),
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            drawStopIndicator = {},
-        )
+        ProgressBar(progress = { fraction })
         Text("$used / $capacity o · $percent %", style = MaterialTheme.typography.bodySmall)
     }
 }

@@ -69,6 +69,24 @@ class ComponentsTest {
         compose.onNodeWithContentDescription("Tag rempli à 51 %").assertIsDisplayed()
     }
 
+    @Test fun noProgressBarHasStopIndicator() {
+        var track = Color.Unspecified
+        var indicator = Color.Unspecified
+        compose.setContent {
+            SpoolTagTheme {
+                track = MaterialTheme.colorScheme.surfaceVariant
+                indicator = MaterialTheme.colorScheme.primary
+                ProgressBar(progress = { 0.25f }, modifier = Modifier.testTag("progress"))
+            }
+        }
+        val pixels = compose.onNodeWithTag("progress").captureToImage().toPixelMap()
+        val center = pixels.height / 2
+        assertColor(indicator, pixels[pixels.width / 8, center])
+        for (x in pixels.width * 3 / 4 until pixels.width - 2) {
+            assertColor(track, pixels[x, center])
+        }
+    }
+
     @Test fun statTileSemantics() {
         compose.setContent { SpoolTagTheme { StatTile("Poids restant", "560 g") } }
         compose.onNodeWithText("Poids restant").assertTextEquals("Poids restant", "560 g")

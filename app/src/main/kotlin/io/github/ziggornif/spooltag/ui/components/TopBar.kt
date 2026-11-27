@@ -23,6 +23,7 @@ internal fun TopBar(
     title: String,
     onBack: (() -> Unit)?,
     close: Boolean = false,
+    backEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
@@ -33,6 +34,7 @@ internal fun TopBar(
                 val ink = MaterialTheme.colorScheme.onSurface
                 IconButton(
                     onClick = onBack,
+                    enabled = backEnabled,
                     modifier = Modifier.semantics { contentDescription = description },
                 ) {
                     Canvas(Modifier.size(24.dp)) {

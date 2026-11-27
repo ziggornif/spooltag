@@ -5,14 +5,12 @@ import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,18 +82,15 @@ internal fun RawReadScreen(
     ) {
         NfcAvailabilityBanner(controller.availability)
         Text("Lecture brute")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text("Retour") }
-            Button(
-                enabled = dump != null && clipboard != null,
-                onClick = {
-                    dump?.let {
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("Lecture brute OpenPrintTag", it))
-                        copied = true
-                    }
-                },
-            ) { Text("Copier") }
-        }
+        Button(
+            enabled = dump != null && clipboard != null,
+            onClick = {
+                dump?.let {
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Lecture brute OpenPrintTag", it))
+                    copied = true
+                }
+            },
+        ) { Text("Copier") }
         Text(if (copied) "Copié dans le presse-papiers" else status)
         dump?.let {
             Text(it, Modifier.weight(1f).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace)

@@ -19,6 +19,7 @@ import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.opt.spec.FieldSet
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.StatTile
@@ -74,12 +75,7 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
                 Text("${formatNumber(remaining)} g", style = MaterialTheme.typography.displaySmall)
                 Text("restants sur ${formatNumber(total)} g", color = colors.onSurfaceVariant)
                 if (total > 0) {
-                    LinearProgressIndicator(
-                        progress = { (remaining / total).toFloat().coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                        trackColor = colors.surfaceVariant,
-                        drawStopIndicator = {},
-                    )
+                    ProgressBar(progress = { (remaining / total).toFloat().coerceIn(0f, 1f) })
                 }
                 estimatedMeters(values, remaining)?.let {
                     Text("Environ $it m de filament", color = colors.onSurfaceVariant)
