@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val GENERIC_BRAND = "spooltag-generic"
+private const val RESULT_LIMIT = 100
+internal val genericTypes = listOf("PLA", "PETG", "ASA")
 
 data class LibraryState(
     val query: String = "",
@@ -28,6 +30,8 @@ data class LibraryState(
     val loading: Boolean = true,
     val error: String? = null,
     val packageChoice: PackageChoice? = null,
+    val summaries: Map<String, String> = emptyMap(),
+    val hasMoreResults: Boolean = false,
 )
 
 data class PackageChoice(val material: MaterialRow, val packages: List<PackageRow>)
@@ -35,11 +39,14 @@ data class PackageChoice(val material: MaterialRow, val packages: List<PackageRo
 class LibraryViewModel(
     private val repository: MaterialRepository,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    initialQuery: String = "",
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(LibraryState())
+    private val mutableState = MutableStateFlow(LibraryState(query = initialQuery))
     val state = mutableState.asStateFlow()
     private var search: Job? = null
     private var selection: Job? = null
+    private var catalogQuery = initialQuery
+    private var catalogBrand: String? = null
 
     init {
         refresh()
@@ -56,8 +63,21 @@ class LibraryViewModel(
     }
 
     fun manualEntry(manual: Boolean) {
-        mutableState.update { it.copy(manual = manual, query = "", brandSlug = null) }
+        val current = state.value
+        if (manual == current.manual) return
+        if (manual) {
+            catalogQuery = current.query
+            catalogBrand = current.brandSlug
+        }
+        mutableState.update {
+            it.copy(manual = manual, query = if (manual) "" else catalogQuery, brandSlug = if (manual) null else catalogBrand)
+        }
         refresh()
+    }
+
+    fun selectGeneric(type: String, openDraft: (String, String?) -> Unit) {
+        dismissPackages()
+        openDraft("$GENERIC_BRAND-${type.lowercase()}", null)
     }
 
     private fun refresh(debounceMillis: Long = 0) {
@@ -73,10 +93,17 @@ class LibraryViewModel(
                     val matchingBrands = if (request.query.isBlank()) emptyList() else repository.brands(request.query)
                     val names = allBrands.associate { it.slug to it.name }
                     val brand = if (request.manual) GENERIC_BRAND else request.brandSlug
+                    val matches = repository.materials(brand, request.query, RESULT_LIMIT + 1)
+                    val materials = matches.take(RESULT_LIMIT)
+                    val packages = repository.packageFields(materials.map { it.slug })
                     request.copy(
                         brands = (matchingBrands + allBrands).distinctBy { it.slug },
                         brandNames = names,
-                        materials = repository.materials(brand, request.query),
+                        materials = materials,
+                        summaries = materials.associate { material ->
+                            material.slug to resultSummary(material, names[material.brandSlug], packages[material.slug].orEmpty())
+                        },
+                        hasMoreResults = matches.size > RESULT_LIMIT,
                         loading = false,
                     )
                 }

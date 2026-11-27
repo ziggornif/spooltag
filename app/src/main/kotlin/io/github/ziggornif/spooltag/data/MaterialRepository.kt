@@ -71,6 +71,15 @@ class MaterialRepository(private val holder: DatabaseHolder) {
         PackageRow(getString(0), getString(1), getString(2), if (isNull(3)) null else getLong(3), getString(4))
     }
 
+    internal fun packageFields(materialSlugs: List<String>): Map<String, List<String>> {
+        if (materialSlugs.isEmpty()) return emptyMap()
+        val placeholders = materialSlugs.joinToString { "?" }
+        return queryRows(
+            "SELECT material_slug, fields_json FROM package WHERE material_slug IN ($placeholders)",
+            materialSlugs.toTypedArray(),
+        ) { getString(0) to getString(1) }.groupBy({ it.first }, { it.second })
+    }
+
     fun material(slug: String): MaterialRow = queryRows(
         "SELECT $MATERIAL_COLUMNS FROM material m WHERE m.slug = ?",
         arrayOf(slug),

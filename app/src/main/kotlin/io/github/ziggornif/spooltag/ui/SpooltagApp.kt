@@ -46,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}&reuse={reuse}"
+private const val LIBRARY_ROUTE = "library?query={query}"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,10 +62,9 @@ internal fun SpooltagApp(reader: NfcReaderController) {
         val route = entry?.destination?.route ?: "home"
         Scaffold(
             topBar = {
-                TopAppBar(
+                if (route != LIBRARY_ROUTE && route != "library/reuse") TopAppBar(
                     title = {
                         if (route != "home") Text(when (route) {
-                            "library", "library/reuse" -> "Bibliothèque"
                             DRAFT_ROUTE -> "Vérifier la bobine"
                             "scan/write" -> "Écrire sur un tag"
                             "scan/read" -> "Lire un tag"
@@ -86,12 +86,25 @@ internal fun SpooltagApp(reader: NfcReaderController) {
         ) { padding ->
             NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
                 composable("home") { HomeScreen { nav.navigate(it) } }
-                for (libraryRoute in listOf("library", "library/reuse")) {
-                    composable(libraryRoute) {
-                        val model = viewModel { LibraryViewModel(container.materials) }
-                        LibraryScreen(model) { material, pkg ->
+                for (libraryRoute in listOf(LIBRARY_ROUTE, "library/reuse")) {
+                    val isReuse = libraryRoute == "library/reuse"
+                    val arguments = if (isReuse) emptyList() else listOf(
+                        navArgument("query") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    )
+                    composable(libraryRoute, arguments = arguments) { libraryEntry ->
+                        val model = viewModel {
+                            LibraryViewModel(container.materials, initialQuery = libraryEntry.arguments?.getString("query").orEmpty())
+                        }
+                        LibraryScreen(
+                            model,
+                            onBack = { nav.navigateUp() },
+                            modifier = Modifier.consumeWindowInsets(padding),
+                        ) { material, pkg ->
                             val query = pkg?.let { "&package=${Uri.encode(it)}" }.orEmpty()
-                            nav.navigate("draft/${Uri.encode(material)}?reuse=${libraryRoute == "library/reuse"}$query")
+                            nav.navigate("draft/${Uri.encode(material)}?reuse=$isReuse$query")
                         }
                     }
                 }

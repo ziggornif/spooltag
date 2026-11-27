@@ -1,106 +1,286 @@
 package io.github.ziggornif.spooltag.ui.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.data.PackageRow
-import io.github.ziggornif.spooltag.ui.ColorSwatch
+import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
+import io.github.ziggornif.spooltag.ui.components.TopBar
+import io.github.ziggornif.spooltag.ui.draft.enumText
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
+import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import org.json.JSONObject
 
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, openDraft: (String, String?) -> Unit) {
+fun LibraryScreen(
+    viewModel: LibraryViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    openDraft: (String, String?) -> Unit,
+) {
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.manual) { viewModel.manualEntry(false) }
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-        TextButton(onClick = { viewModel.manualEntry(!state.manual) }) {
-            Text(if (state.manual) "Retour à la bibliothèque" else "Saisie manuelle")
-        }
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = viewModel::search,
-            label = { Text(if (state.manual) "Rechercher un modèle générique" else "Rechercher une marque ou un matériau") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxSize().imePadding()) {
+        TopBar(
+            title = if (state.manual) "Saisie manuelle" else "Bibliothèque",
+            onBack = { if (state.manual) viewModel.manualEntry(false) else onBack() },
         )
-        if (!state.manual) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    FilterChip(
-                        selected = state.brandSlug == null,
-                        onClick = { viewModel.filter(null) },
-                        label = { Text("Toutes les marques") },
-                    )
-                }
-                items(state.brands, key = { it.slug }) { brand ->
-                    FilterChip(
-                        selected = state.brandSlug == brand.slug,
-                        onClick = {
-                            viewModel.filter(if (state.brandSlug == brand.slug) null else brand.slug)
-                        },
-                        label = { Text(brand.name) },
-                    )
+        Column(
+            Modifier.weight(1f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = viewModel::search,
+                label = {
+                    Text(if (state.manual) "Rechercher un modèle générique" else "Rechercher une marque ou un matériau")
+                },
+                trailingIcon = if (state.query.isEmpty()) null else {
+                    {
+                        IconButton(
+                            onClick = { viewModel.search("") },
+                            modifier = Modifier.semantics { contentDescription = "Effacer la recherche" },
+                        ) { Text("×", style = MaterialTheme.typography.headlineMedium) }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = colors.surfaceVariant,
+                    unfocusedContainerColor = colors.surfaceVariant,
+                    focusedLabelColor = SpoolTagTheme.colors.accentText,
+                ),
+            )
+            if (!state.manual) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        BrandChip("Toutes les marques", state.brandSlug == null) { viewModel.filter(null) }
+                    }
+                    items(state.brands, key = { it.slug }) { brand ->
+                        val selected = state.brandSlug == brand.slug
+                        BrandChip(brand.name, selected) { viewModel.filter(if (selected) null else brand.slug) }
+                    }
                 }
             }
+            state.error?.let { Text(it, color = colors.error) }
+            if (state.loading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = colors.surfaceVariant)
+                Spacer(Modifier.weight(1f))
+            } else {
+                val count = state.materials.size
+                val countLabel = when {
+                    state.hasMoreResults -> "$count+ résultats"
+                    count == 1 -> "1 résultat"
+                    else -> "$count résultats"
+                }
+                Text(countLabel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (count == 0 && state.error == null) {
+                        item { Text("Aucun matériau trouvé", color = colors.onSurfaceVariant) }
+                    }
+                    items(state.materials, key = { it.slug }) { material ->
+                        ResultCard(material, state.summaries[material.slug].orEmpty()) {
+                            viewModel.select(material, openDraft)
+                        }
+                    }
+                }
+            }
+            if (!state.manual) {
+                GenericCard(
+                    onType = { viewModel.selectGeneric(it, openDraft) },
+                    onOther = { viewModel.manualEntry(true) },
+                )
+                Spacer(Modifier.height(4.dp))
+            }
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        when {
-            state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.materials.isEmpty() && state.error == null -> Text("Aucun matériau trouvé")
-            else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                items(state.materials, key = { it.slug }) { material ->
-                    ListItem(
-                        supportingContent = {
-                            Text(listOfNotNull(state.brandNames[material.brandSlug], material.type).joinToString(" · "))
-                        },
-                        leadingContent = { ColorSwatch(material.primaryColor) },
-                        modifier = Modifier.clickable { viewModel.select(material, openDraft) },
-                    ) { Text(material.name) }
-                    HorizontalDivider()
+    }
+    state.packageChoice?.let { choice ->
+        PackageSheet(choice, onDismiss = viewModel::dismissPackages) { pkg ->
+            viewModel.dismissPackages()
+            openDraft(choice.material.slug, pkg.slug)
+        }
+    }
+}
+
+@Composable
+private fun BrandChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) colors.primary else colors.surfaceVariant,
+        contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        border = if (selected) null else BorderStroke(1.dp, colors.outline),
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (selected) Text("✓", modifier = Modifier.clearAndSetSemantics {})
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val swatch = remember(material.primaryColor) { swatchColor(material.primaryColor) }
+    val type = remember(material.type, material.abbreviation) {
+        val field = SpecConfig.bundled().main.byName("material_type")
+        val abbreviation = material.type ?: material.abbreviation
+        field?.enumItems?.entries?.firstOrNull { it.value == abbreviation }?.let { field.enumText(it.key) }
+    }
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outline),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpoolSwatch(swatch, size = 40.dp, transparent = swatch != null && swatch.alpha < 1f)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(material.name, style = MaterialTheme.typography.titleSmall)
+                if (summary.isNotBlank()) {
+                    Text(summary, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            type?.let {
+                Surface(shape = CircleShape, color = colors.surfaceVariant, contentColor = colors.onSurfaceVariant) {
+                    Text(it, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
     }
-    val choice = state.packageChoice ?: return
-    AlertDialog(
-        onDismissRequest = viewModel::dismissPackages,
-        title = { Text("Quel conditionnement ?") },
-        text = {
-            val labels = remember(choice) { choice.packages.associate { it.slug to packageLabel(choice.material, it) } }
-            val counts = labels.values.groupingBy { it }.eachCount()
-            LazyColumn {
-                items(choice.packages, key = { it.slug }) { pkg ->
-                    val label = labels.getValue(pkg.slug)
-                    TextButton(
-                        onClick = {
-                            viewModel.dismissPackages()
-                            openDraft(choice.material.slug, pkg.slug)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (counts.getValue(label) == 1) label else "$label · ${pkg.gtin ?: pkg.slug}") }
-                }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GenericCard(onType: (String) -> Unit, onOther: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.outline
+    Column(
+        Modifier.fillMaxWidth().drawBehind {
+            val line = 1.dp.toPx()
+            drawRoundRect(
+                color = outline,
+                topLeft = Offset(line / 2, line / 2),
+                size = Size(size.width - line, size.height - line),
+                cornerRadius = CornerRadius(20.dp.toPx()),
+                style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+            )
+        }.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Pas dans la liste ?", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            genericTypes.forEach { type -> GenericChip(type) { onType(type) } }
+            GenericChip("Autre…", onOther)
+        }
+    }
+}
+
+@Composable
+private fun GenericChip(label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = SpoolTagTheme.colors.accentText,
+    ) {
+        Box(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PackageSheet(choice: PackageChoice, onDismiss: () -> Unit, onSelect: (PackageRow) -> Unit) {
+    val labels = remember(choice) { choice.packages.associate { it.slug to packageLabel(choice.material, it) } }
+    val counts = remember(labels) { labels.values.groupingBy { it }.eachCount() }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Text(
+            "Quel conditionnement ?",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(16.dp)) {
+            items(choice.packages, key = { it.slug }) { pkg ->
+                val label = labels.getValue(pkg.slug)
+                TextButton(
+                    onClick = { onSelect(pkg) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = SpoolTagTheme.colors.accentText),
+                ) { Text(if (counts.getValue(label) == 1) label else "$label · ${pkg.gtin ?: pkg.slug}") }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = viewModel::dismissPackages) { Text("Annuler") } },
-    )
+        }
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp).heightIn(min = 48.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = SpoolTagTheme.colors.accentText),
+        ) { Text("Annuler") }
+    }
+}
+
+private fun swatchColor(hex: String?): Color? {
+    val digits = hex?.trim()?.removePrefix("#") ?: return null
+    val value = digits.toLongOrNull(16) ?: return null
+    return when (digits.length) {
+        6 -> Color(value or 0xFF000000)
+        8 -> Color((value ushr 8) or ((value and 0xFF) shl 24))
+        else -> null
+    }
 }
 
 private fun packageLabel(material: MaterialRow, pkg: PackageRow): String {
     val materialFields = JSONObject(material.fieldsJson)
     val packageFields = JSONObject(pkg.fieldsJson)
     fun measurement(name: String, fields: JSONObject): String? =
-        (fields.opt(name) as? Number)?.let { value ->
-            "${value.toString().toBigDecimal().stripTrailingZeros().toPlainString()} ${fieldLabel(name).unit}"
-        }
+        fields.number(name)?.let { "${formatNumber(it)} ${fieldLabel(name).unit}" }
     val details = listOfNotNull(
         measurement("nominal_netto_full_weight", packageFields),
         measurement("filament_diameter", packageFields) ?: measurement("filament_diameter", materialFields),
