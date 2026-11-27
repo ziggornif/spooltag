@@ -36,10 +36,12 @@ import io.github.ziggornif.spooltag.ui.tag.TagDetailsScreen
 import io.github.ziggornif.spooltag.ui.tag.TagFlow
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import okhttp3.OkHttpClient
+import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.draft.TagDraft
 import io.github.ziggornif.spooltag.ui.debug.RawReadScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftViewModel
+import io.github.ziggornif.spooltag.ui.draft.SectionEditScreen
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
 import io.github.ziggornif.spooltag.ui.home.HomeScreen
 import io.github.ziggornif.spooltag.ui.home.HomeViewModel
@@ -50,6 +52,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 
 private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}&reuse={reuse}"
+private const val DRAFT_SECTION_ROUTE = "draft/section/{section}"
 private const val LIBRARY_ROUTE = "library?query={query}"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,10 +74,11 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                 if (route == "tag" || route == "tag/aux") {
                     TopBar(if (route == "tag") "Bobine scannée" else "Mettre à jour le poids",
                         onBack = { nav.navigateUp() })
-                } else if (route != "home" && route != LIBRARY_ROUTE && route != "library/reuse") TopAppBar(
+                } else if (route != "home" && route != LIBRARY_ROUTE && route != "library/reuse" &&
+                    route != DRAFT_ROUTE && route != DRAFT_SECTION_ROUTE
+                ) TopAppBar(
                     title = {
                         Text(when (route) {
-                            DRAFT_ROUTE -> "Vérifier la bobine"
                             "scan/write" -> "Écrire sur un tag"
                             "scan/read" -> "Lire un tag"
                             "scan/reuse" -> "Réutiliser un tag"
@@ -122,9 +126,11 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         }
                     }
                 }
-                composable(
-                    DRAFT_ROUTE,
-                    arguments = listOf(
+                for (draftRoute in listOf(DRAFT_ROUTE, DRAFT_SECTION_ROUTE)) {
+                    val editingSection = draftRoute == DRAFT_SECTION_ROUTE
+                    val arguments = if (editingSection) listOf(
+                        navArgument("section") { type = NavType.StringType },
+                    ) else listOf(
                         navArgument("materialSlug") { type = NavType.StringType },
                         navArgument("packageSlug") {
                             type = NavType.StringType
@@ -135,31 +141,50 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                             type = NavType.BoolType
                             defaultValue = false
                         },
-                    ),
-                ) { backStack ->
-                    val material = checkNotNull(backStack.arguments?.getString("materialSlug"))
-                    val pkg = backStack.arguments?.getString("packageSlug")
-                    val loaded by produceState<LoadDraft>(LoadDraft.Loading, material, pkg) {
-                        value = try {
-                            withContext(Dispatchers.IO) {
-                                LoadDraft.Ready(loadDraft(container.materials, container.spec, material, pkg))
+                    )
+                    composable(draftRoute, arguments = arguments) { backStack ->
+                        val owner = remember(backStack) {
+                            if (editingSection) nav.getBackStackEntry(DRAFT_ROUTE) else backStack
+                        }
+                        val material = checkNotNull(owner.arguments?.getString("materialSlug"))
+                        val pkg = owner.arguments?.getString("packageSlug")
+                        val loaded by produceState<LoadDraft>(LoadDraft.Loading, material, pkg) {
+                            value = try {
+                                withContext(Dispatchers.IO) {
+                                    LoadDraft.Ready(loadDraft(container.materials, container.spec, material, pkg))
+                                }
+                            } catch (_: NoSuchElementException) {
+                                LoadDraft.Unavailable
+                            } catch (_: android.database.SQLException) {
+                                LoadDraft.Unavailable
                             }
-                        } catch (_: NoSuchElementException) {
-                            LoadDraft.Unavailable
-                        } catch (_: android.database.SQLException) {
-                            LoadDraft.Unavailable
                         }
-                    }
-                    when (val result = loaded) {
-                        LoadDraft.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                        LoadDraft.Unavailable -> CenteredText("Brouillon indisponible")
-                        is LoadDraft.Ready -> {
-                            val model = viewModel { DraftViewModel(result.draft, container.spec) }
-                            DraftScreen(model) {
-                                container.draftStore.set(it)
-                                nav.navigate(if (backStack.arguments?.getBoolean("reuse") == true) "scan/reuse" else "scan/write")
+                        Box(Modifier.fillMaxSize().consumeWindowInsets(padding)) {
+                            when (val result = loaded) {
+                                LoadDraft.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                                LoadDraft.Unavailable -> CenteredText("Brouillon indisponible")
+                                is LoadDraft.Ready -> {
+                                    val model = viewModel(viewModelStoreOwner = owner) {
+                                        DraftViewModel(
+                                            result.draft,
+                                            container.spec,
+                                            manual = material.startsWith("spooltag-generic-"),
+                                        )
+                                    }
+                                    if (editingSection) {
+                                        val section = DraftSection.valueOf(checkNotNull(backStack.arguments?.getString("section")))
+                                        SectionEditScreen(model, section) { nav.navigateUp() }
+                                    } else {
+                                        DraftScreen(
+                                            model,
+                                            onBack = { nav.navigateUp() },
+                                            onEdit = { nav.navigate("draft/section/${it.name}") },
+                                        ) {
+                                            container.draftStore.set(it)
+                                            nav.navigate(if (owner.arguments?.getBoolean("reuse") == true) "scan/reuse" else "scan/write")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

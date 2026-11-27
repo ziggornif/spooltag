@@ -4,14 +4,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -22,11 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
-import io.github.ziggornif.spooltag.ui.ColorSwatch
+import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -69,30 +75,44 @@ internal fun FieldDef.display(value: FieldValue?): String = when (value) {
 }
 
 @Composable
-internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftViewModel) {
+internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftViewModel, shortTitle: String?) {
     val name = field.name
     val value = review.draft.current.values[name]
     val label = fieldLabel(name)
-    val title = label.unit?.let { "${label.name} ($it)" } ?: label.name
+    val title = shortTitle ?: label.unit?.let { "${label.name} ($it)" } ?: label.name
     when (field.type) {
         FieldType.ENUM, FieldType.ENUM_ARRAY -> EnumEditor(field, value, title) { viewModel.set(name, it) }
         FieldType.TIMESTAMP -> TimestampEditor(value as? FieldValue.Timestamp, title) { viewModel.set(name, it) }
         else -> {
             val error = review.fieldErrors[name]
             val text = review.inputs[name] ?: value?.let(field::display).orEmpty()
+            val colors = MaterialTheme.colorScheme
+            val accent = SpoolTagTheme.colors.accentText
             OutlinedTextField(
                 value = text,
                 onValueChange = { viewModel.editText(name, it) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(title) },
                 singleLine = true,
-                isError = error != null,
+                isError = error != null || review.issues.any { name in it.fields },
+                shape = MaterialTheme.shapes.small,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    focusedLabelColor = accent,
+                    unfocusedBorderColor = colors.outline,
+                    focusedContainerColor = colors.surfaceVariant,
+                    unfocusedContainerColor = colors.surfaceVariant,
+                    errorContainerColor = colors.surfaceVariant,
+                ),
                 supportingText = when {
                     error != null -> ({ Text(error) })
                     field.type == FieldType.COLOR_LAB -> ({ Text("L* ; a* ; b*") })
                     else -> null
                 },
-                leadingIcon = if (field.type == FieldType.COLOR_RGBA) ({ ColorSwatch(text) }) else null,
+                leadingIcon = if (field.type == FieldType.COLOR_RGBA) ({
+                    val swatch = (parseField(field.type, text) as? FieldValue.Rgba)?.let(::draftSwatchColor)
+                    SpoolSwatch(swatch, size = 24.dp, transparent = swatch != null && swatch.alpha < 1f)
+                }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = when (field.type) {
                     FieldType.INT -> KeyboardType.Number
                     FieldType.NUMBER -> KeyboardType.Decimal
@@ -103,6 +123,13 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
     }
 }
 
+internal fun draftSwatchColor(value: FieldValue.Rgba): Color? {
+    val bytes = value.value
+    if (bytes.size !in 3..4) return null
+    fun channel(index: Int) = bytes[index].toUByte().toInt() / 255f
+    return Color(channel(0), channel(1), channel(2), if (bytes.size == 4) channel(3) else 1f)
+}
+
 @Composable
 private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, change: (FieldValue?) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +137,10 @@ private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, chang
     val selected = (value as? FieldValue.EnumArr)?.values.orEmpty()
     Column {
         Text(title)
-        OutlinedButton(onClick = { expanded = true }) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = SpoolTagTheme.colors.accentText),
+        ) {
             Text(if (value.isPresent()) field.display(value) else "Choisir")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -150,13 +180,20 @@ internal fun TimestampEditor(
     change: (FieldValue?) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val accent = SpoolTagTheme.colors.accentText
+    val textButtonColors = ButtonDefaults.textButtonColors(contentColor = accent)
     Column {
         Text(title)
         Row {
-            OutlinedButton(onClick = { expanded = true }) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+            ) {
                 Text(value?.let { dateFormat.format(Instant.ofEpochSecond(it.value)) } ?: "Choisir")
             }
-            if (value != null && clearable) TextButton(onClick = { change(null) }) { Text("Effacer") }
+            if (value != null && clearable) {
+                TextButton(onClick = { change(null) }, colors = textButtonColors) { Text("Effacer") }
+            }
         }
     }
     if (expanded) {
@@ -166,13 +203,16 @@ internal fun TimestampEditor(
             confirmButton = {
                 TextButton(
                     enabled = state.selectedDateMillis != null,
+                    colors = textButtonColors,
                     onClick = {
                         state.selectedDateMillis?.let { change(FieldValue.Timestamp(it / 1000)) }
                         expanded = false
                     },
                 ) { Text("Valider") }
             },
-            dismissButton = { TextButton(onClick = { expanded = false }) { Text("Annuler") } },
+            dismissButton = {
+                TextButton(onClick = { expanded = false }, colors = textButtonColors) { Text("Annuler") }
+            },
         ) { DatePicker(state) }
     }
 }
