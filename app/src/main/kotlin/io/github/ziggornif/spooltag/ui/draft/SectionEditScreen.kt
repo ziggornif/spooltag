@@ -72,8 +72,7 @@ internal fun SectionEditScreen(viewModel: DraftViewModel, section: DraftSection,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             for (pair in pairs) {
-                if (pair.fields.any(::visible)) {
-                    val pairIssues = sectionIssues.filter { it.fields == pair.fields }
+                if (pair.fields.any { visible(it) || it in modified }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(pair.title, style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -81,7 +80,11 @@ internal fun SectionEditScreen(viewModel: DraftViewModel, section: DraftSection,
                                 val bound = if (name == pair.min) "Min" else "Max"
                                 val unit = fieldLabel(name).unit
                                 if (visible(name)) {
-                                    SectionField(name, review, viewModel, modified, "$bound ($unit)", Modifier.weight(1f))
+                                    viewModel.config.main.byName(name)?.let { field ->
+                                        Box(Modifier.weight(1f)) {
+                                            FieldEditor(field, review, viewModel, "$bound ($unit)")
+                                        }
+                                    }
                                 } else {
                                     Box(Modifier.weight(1f)) {
                                         DashedAddButton("Ajouter · $bound") { revealed = ArrayList(revealed + name) }
@@ -89,7 +92,20 @@ internal fun SectionEditScreen(viewModel: DraftViewModel, section: DraftSection,
                                 }
                             }
                         }
-                        pairIssues.forEach { DraftError(it.message) }
+                        if (pair.fields.any { it in modified }) {
+                            val baseline = pair.fields.mapNotNull { name ->
+                                review.draft.baseline.values[name]?.let { value ->
+                                    viewModel.config.main.byName(name)?.display(value)
+                                }
+                            }
+                            val range = if (baseline.isEmpty()) "—" else {
+                                baseline.joinToString("–").withUnit(fieldLabel(pair.min).unit)
+                            }
+                            BaseHint(range, Modifier.fillMaxWidth())
+                        }
+                        if (sectionIssues.any { it.fields == pair.fields }) {
+                            DraftError("Le minimum doit être inférieur ou égal au maximum.")
+                        }
                     }
                 } else {
                     DashedAddButton(pair.addLabel) { revealed = ArrayList(revealed + pair.fields) }
@@ -115,20 +131,24 @@ private fun SectionField(
     review: DraftReview,
     viewModel: DraftViewModel,
     modified: Set<String>,
-    title: String? = null,
-    modifier: Modifier = Modifier,
 ) {
     val field = viewModel.config.main.byName(name) ?: return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FieldEditor(field, review, viewModel, title)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FieldEditor(field, review, viewModel, null)
         if (name in modified) {
-            Text(
-                "Base OpenPrintTag : ${field.displayWithUnit(review.draft.baseline.values[name])}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            BaseHint(field.displayWithUnit(review.draft.baseline.values[name]))
         }
     }
+}
+
+@Composable
+private fun BaseHint(value: String, modifier: Modifier = Modifier) {
+    Text(
+        "Base OpenPrintTag : $value",
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

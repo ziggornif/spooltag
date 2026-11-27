@@ -3,6 +3,7 @@ package io.github.ziggornif.spooltag.ui.library
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -15,14 +16,14 @@ internal fun resultSummary(material: MaterialRow, brand: String?, packages: List
     val min = fields?.number(MIN_TEMPERATURE)
     val max = fields?.number(MAX_TEMPERATURE)
     val temperature = if (min != null && max != null) {
-        "${formatNumber(min)}–${formatNumber(max)} ${fieldLabel(MAX_TEMPERATURE).unit}"
+        "${formatNumber(min)}–${formatNumber(max)}".withUnit(fieldLabel(MAX_TEMPERATURE).unit)
     } else null
 
     val materialWeight = fields?.number(WEIGHT)
     val weight = if (packages.isEmpty()) materialWeight else {
         packages.map { parseFields(it)?.number(WEIGHT) ?: materialWeight }.distinct().singleOrNull()
     }
-    return listOfNotNull(brand, temperature, weight?.let { "${formatNumber(it)} ${fieldLabel(WEIGHT).unit}" })
+    return listOfNotNull(brand, temperature, weight?.let { formatNumber(it).withUnit(fieldLabel(WEIGHT).unit) })
         .joinToString(" · ")
 }
 

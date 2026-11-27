@@ -34,7 +34,7 @@ fun DraftScreen(
     fun temperatureRange(min: String, max: String): String? {
         val low = display(min, withUnit = false) ?: return null
         val high = display(max, withUnit = false) ?: return null
-        return "$low–$high ${fieldLabel(min).unit}"
+        return "$low–$high".withUnit(fieldLabel(min).unit)
     }
 
     val weight = display("actual_netto_full_weight") ?: display("nominal_netto_full_weight")
@@ -57,7 +57,7 @@ fun DraftScreen(
                 if (size != null) {
                     FillMeter(size, MAIN_REGION_SIZE)
                 } else {
-                    Text("— / $MAIN_REGION_SIZE o", style = MaterialTheme.typography.bodySmall)
+                    Text("— / ${formatNumber(MAIN_REGION_SIZE).withUnit("o")}", style = MaterialTheme.typography.bodySmall)
                 }
                 review.firstWriteProblem?.let { DraftError(it) }
                 PillButton("Écrire sur un tag", Modifier.fillMaxWidth(), enabled = review.canWrite) {

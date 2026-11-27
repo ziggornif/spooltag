@@ -34,6 +34,7 @@ import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.draft.displayWithUnit
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.draft.isPresent
 import io.github.ziggornif.spooltag.ui.nfc.IRREVERSIBLE_MESSAGE
 import io.github.ziggornif.spooltag.ui.nfc.UNKNOWN_PROTECTION_MESSAGE
@@ -79,13 +80,13 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
 
         TagCard {
             if (remaining != null) {
-                Text("${formatNumber(remaining)} g", style = MaterialTheme.typography.displaySmall)
-                Text("restants sur ${formatNumber(total)} g", color = colors.onSurfaceVariant)
+                Text(formatNumber(remaining).withUnit("g"), style = MaterialTheme.typography.displaySmall)
+                Text("restants sur ${formatNumber(total).withUnit("g")}", color = colors.onSurfaceVariant)
                 if (total > 0) {
                     ProgressBar(progress = { (remaining / total).toFloat().coerceIn(0f, 1f) })
                 }
                 estimatedMeters(values, remaining)?.let {
-                    Text("Environ ${formatNumber(it)} m de filament", color = colors.onSurfaceVariant)
+                    Text("Environ ${formatNumber(it).withUnit("m")} de filament", color = colors.onSurfaceVariant)
                 }
             }
             if (main.corrupt) Text("Les données du matériau sont illisibles.")
@@ -233,7 +234,7 @@ internal fun protectionBadge(protection: Protection): String = when (protection)
 
 private fun temperatureRange(main: Map<String, FieldValue>, kind: String): String? =
     listOfNotNull(weight(main["min_${kind}_temperature"]), weight(main["max_${kind}_temperature"]))
-        .distinct().joinToString("–", transform = ::formatNumber).takeIf { it.isNotEmpty() }?.let { "$it °C" }
+        .distinct().joinToString("–", transform = ::formatNumber).takeIf { it.isNotEmpty() }?.let { it.withUnit("°C") }
 
 internal fun estimatedMeters(main: Map<String, FieldValue>, remaining: Double): Long? {
     if (!remaining.isFinite() || remaining < 0) return null

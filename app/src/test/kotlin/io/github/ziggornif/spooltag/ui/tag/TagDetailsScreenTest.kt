@@ -51,9 +51,9 @@ class TagDetailsScreenTest {
         session.updateAux(Section(mapOf("consumed_weight" to FieldValue.Num(827.0)), emptyList(), emptyMap()))
         show(session.read())
 
-        compose.onNodeWithText("195 g").assertIsDisplayed()
-        compose.onNodeWithText("restants sur 1\u202f022 g").assertIsDisplayed()
-        compose.onNodeWithText("Environ 64 m de filament").assertIsDisplayed()
+        compose.onNodeWithText("195\u00a0g").assertIsDisplayed()
+        compose.onNodeWithText("restants sur 1\u202f022\u00a0g").assertIsDisplayed()
+        compose.onNodeWithText("Environ 64\u00a0m de filament").assertIsDisplayed()
     }
 
     @Test fun lengthEstimateFallsBackToDensityAndDiameter() {

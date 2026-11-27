@@ -72,10 +72,10 @@ private val labels = mapOf(
     "material_uuid" to FieldLabel("UUID du matériau"),
     "package_uuid" to FieldLabel("UUID du conditionnement"),
     "brand_uuid" to FieldLabel("UUID de la marque"),
-    "viscosity_18c" to FieldLabel("Viscosité à 18 °C", "mPa·s"),
-    "viscosity_25c" to FieldLabel("Viscosité à 25 °C", "mPa·s"),
-    "viscosity_40c" to FieldLabel("Viscosité à 40 °C", "mPa·s"),
-    "viscosity_60c" to FieldLabel("Viscosité à 60 °C", "mPa·s"),
+    "viscosity_18c" to FieldLabel("Viscosité à 18\u00a0°C", "mPa·s"),
+    "viscosity_25c" to FieldLabel("Viscosité à 25\u00a0°C", "mPa·s"),
+    "viscosity_40c" to FieldLabel("Viscosité à 40\u00a0°C", "mPa·s"),
+    "viscosity_60c" to FieldLabel("Viscosité à 60\u00a0°C", "mPa·s"),
     "container_volumetric_capacity" to FieldLabel("Capacité du contenant", "ml"),
     "cure_wavelength" to FieldLabel("Longueur d’onde de polymérisation", "nm"),
 )
@@ -187,10 +187,10 @@ internal fun formatNumber(value: Long): String = frenchNumberFormat().format(val
 internal fun formatNumber(value: Int): String = formatNumber(value.toLong())
 
 internal fun FieldDef.displayWithUnit(value: FieldValue?): String {
-    val text = display(value)
-    val unit = fieldLabel(name).unit
-    return if (value != null && unit != null) "$text $unit" else text
+    return display(value).withUnit(fieldLabel(name).unit.takeIf { value != null })
 }
+
+internal fun String.withUnit(unit: String?): String = if (unit == null) this else "$this\u00a0$unit"
 
 private val identifiers = Regex("\\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\\b")
 

@@ -35,6 +35,7 @@ import io.github.ziggornif.spooltag.ui.components.StatTile
 import io.github.ziggornif.spooltag.ui.draft.TimestampEditor
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.draft.parseField
 import io.github.ziggornif.spooltag.ui.nfc.auxPatch
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -117,7 +118,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 enabled = total != null || mode == WeightMode.CONSUMED) { weightInput = it }
             if (mode == WeightMode.WEIGH) {
                 if (knownTare != null) {
-                    Text("$emptySpool : ${formatNumber(knownTare)} g, lue sur le tag",
+                    Text("$emptySpool : ${formatNumber(knownTare).withUnit("g")}, lue sur le tag",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     AuxTextField("$emptySpool (g)", tareInput,
@@ -187,7 +188,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
 private fun parseWeight(text: String): Double? =
     weight(parseField(FieldType.NUMBER, text))
 
-private fun grams(value: Double?): String = value?.let { "${formatNumber(it)} g" } ?: "—"
+private fun grams(value: Double?): String = value?.let { formatNumber(it).withUnit("g") } ?: "—"
 
 @Composable
 private fun AuxTextField(

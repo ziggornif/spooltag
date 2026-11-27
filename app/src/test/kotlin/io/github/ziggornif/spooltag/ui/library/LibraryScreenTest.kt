@@ -31,7 +31,7 @@ class LibraryScreenTest : SnapshotFixture() {
         val model = LibraryViewModel(repository, Dispatchers.Unconfined, initialQuery = "Prusament ASA Jet Black")
         compose.setContent { SpoolTagTheme { LibraryScreen(model, onBack = {}) { _, _ -> } } }
 
-        val summary = "Prusament · 250–270 °C · 800 g"
+        val summary = "Prusament · 250–270\u00a0°C · 800\u00a0g"
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(summary)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(summary).assertIsDisplayed()
     }

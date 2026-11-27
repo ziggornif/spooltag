@@ -30,6 +30,7 @@ import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -141,7 +142,7 @@ private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
                 val remaining = spool.remainingGrams
                 val total = spool.totalGrams
                 if (remaining != null && total != null && total > 0) {
-                    Text("${formatNumber(remaining)} g restants", style = MaterialTheme.typography.bodyMedium)
+                    Text("${formatNumber(remaining).withUnit("g")} restants", style = MaterialTheme.typography.bodyMedium)
                     ProgressBar(
                         progress = { (remaining / total).coerceIn(0.0, 1.0).toFloat() },
                     )

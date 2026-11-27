@@ -37,6 +37,15 @@ class FieldLabelsTest {
         assertEquals("1,234", formatNumber(1.23449))
     }
 
+    @Test fun unitsJoinedWithNoBreakSpace() {
+        for (unit in listOf("°C", "g", "mm", "m", "g/cm³", "min", "h", "%", "o")) {
+            assertEquals("1\u202f234,5\u00a0$unit", formatNumber(1234.5).withUnit(unit))
+        }
+        val diameter = checkNotNull(SpecConfig.bundled().main.byName("filament_diameter"))
+        assertEquals("1,75\u00a0mm", diameter.displayWithUnit(FieldValue.Num(1.75)))
+        assertEquals("—", diameter.displayWithUnit(null))
+    }
+
     @Test fun decimalInputAcceptsCommaAndDot() {
         assertEquals(FieldValue.Num(1.27), parseField(FieldType.NUMBER, "1,27"))
         assertEquals(FieldValue.Num(1.27), parseField(FieldType.NUMBER, "1.27"))

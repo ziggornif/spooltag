@@ -66,7 +66,7 @@ class ComponentsTest {
 
     @Test fun fillMeterShowsPercent() {
         compose.setContent { SpoolTagTheme { FillMeter(105, 206) } }
-        compose.onNodeWithContentDescription("Tag rempli à 51 %").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tag rempli à 51\u00a0%").assertIsDisplayed()
     }
 
     @Test fun noProgressBarHasStopIndicator() {
@@ -88,8 +88,8 @@ class ComponentsTest {
     }
 
     @Test fun statTileSemantics() {
-        compose.setContent { SpoolTagTheme { StatTile("Poids restant", "560 g") } }
-        compose.onNodeWithText("Poids restant").assertTextEquals("Poids restant", "560 g")
+        compose.setContent { SpoolTagTheme { StatTile("Poids restant", "560\u00a0g") } }
+        compose.onNodeWithText("Poids restant").assertTextEquals("Poids restant", "560\u00a0g")
     }
 
     private fun assertColor(expected: Color, actual: Color) {

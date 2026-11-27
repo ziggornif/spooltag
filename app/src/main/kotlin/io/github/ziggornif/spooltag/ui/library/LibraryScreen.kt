@@ -32,6 +32,7 @@ import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.draft.enumText
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import org.json.JSONObject
 
@@ -275,7 +276,7 @@ private fun packageLabel(material: MaterialRow, pkg: PackageRow): String {
     val materialFields = JSONObject(material.fieldsJson)
     val packageFields = JSONObject(pkg.fieldsJson)
     fun measurement(name: String, fields: JSONObject): String? =
-        fields.number(name)?.let { "${formatNumber(it)} ${fieldLabel(name).unit}" }
+        fields.number(name)?.let { formatNumber(it).withUnit(fieldLabel(name).unit) }
     val details = listOfNotNull(
         measurement("nominal_netto_full_weight", packageFields),
         measurement("filament_diameter", packageFields) ?: measurement("filament_diameter", materialFields),

@@ -44,7 +44,7 @@ class HomeScreenTest {
         var route: String? = null
         compose.setContent { SpoolTagTheme { HomeScreen(lastSpool = spool) { route = it } } }
         compose.onNodeWithText("Dernière bobine lue").assertIsDisplayed()
-        compose.onNodeWithText("195 g restants").assertIsDisplayed()
+        compose.onNodeWithText("195\u00a0g restants").assertIsDisplayed()
         compose.onNodeWithText("PETG Prusa Orange").assertIsDisplayed().performClick()
         assertEquals("scan/read", route)
     }

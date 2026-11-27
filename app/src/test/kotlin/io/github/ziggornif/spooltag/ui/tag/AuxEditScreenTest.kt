@@ -32,8 +32,8 @@ class AuxEditScreenTest {
         var saved: Section? = null
         show(onSave = { saved = it })
         field("Poids sur la balance (g)").performTextInput("472")
-        compose.onNodeWithText("195 g").assertIsDisplayed()
-        compose.onNodeWithText("827 g").assertIsDisplayed()
+        compose.onNodeWithText("195\u00a0g").assertIsDisplayed()
+        compose.onNodeWithText("827\u00a0g").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur le tag").assertIsEnabled().performClick()
         compose.runOnIdle {
             assertEquals(mapOf("consumed_weight" to FieldValue.Num(827.0)), saved?.values)
@@ -49,10 +49,10 @@ class AuxEditScreenTest {
         field("Poids sur la balance (g)").performTextInput("472")
         compose.onNodeWithText("Saisis le poids de la bobine vide").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur le tag").assertIsNotEnabled()
-        compose.onNodeWithText("550 g").assertDoesNotExist()
+        compose.onNodeWithText("550\u00a0g").assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasText("Bobine vide", substring = true))
             .performTextInput("277")
-        compose.onNodeWithText("195 g").assertIsDisplayed()
+        compose.onNodeWithText("195\u00a0g").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur le tag").assertIsEnabled()
     }
 
@@ -78,8 +78,8 @@ class AuxEditScreenTest {
     @Test fun fontScale13NoClipping() {
         show(fontScale = 1.3f)
         field("Poids sur la balance (g)").performTextInput("472")
-        compose.onNodeWithText("195 g").assertIsDisplayed()
-        compose.onNodeWithText("827 g").assertIsDisplayed()
+        compose.onNodeWithText("195\u00a0g").assertIsDisplayed()
+        compose.onNodeWithText("827\u00a0g").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur le tag").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithText("+ Ajouter la date et le prix d’achat").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Écrire sur le tag").assertIsDisplayed()

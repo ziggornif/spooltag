@@ -34,12 +34,33 @@ class DraftScreenTest {
         val model = model("max_print_temperature" to FieldValue.IntV(220))
         showEditor(model)
         compose.onNodeWithText("Max (°C)").performTextReplacement("230")
-        compose.onNodeWithText("Base OpenPrintTag : 220 °C").assertIsDisplayed()
+        compose.onNodeWithText("Base OpenPrintTag : 220\u00a0°C").assertIsDisplayed()
         compose.onNodeWithText("Rétablir").performClick()
-        compose.onNodeWithText("Base OpenPrintTag : 220 °C").assertDoesNotExist()
+        compose.onNodeWithText("Base OpenPrintTag : 220\u00a0°C").assertDoesNotExist()
     }
 
-    @Test fun relationErrorShownUnderPairWhileTyping() {
+    @Test fun pairHintSpansPairWithBaseRange() {
+        showEditor(model(
+            "min_print_temperature" to FieldValue.IntV(230),
+            "max_print_temperature" to FieldValue.IntV(260),
+        ))
+        val min = compose.onNodeWithText("Min (°C)")
+        val max = compose.onNodeWithText("Max (°C)")
+        val hint = compose.onNodeWithText("Base OpenPrintTag : 230–260\u00a0°C")
+        hint.assertDoesNotExist()
+        max.performTextReplacement("270")
+        hint.assertIsDisplayed()
+
+        val hintBounds = hint.getUnclippedBoundsInRoot()
+        val minBounds = min.getUnclippedBoundsInRoot()
+        val maxBounds = max.getUnclippedBoundsInRoot()
+        assertTrue(hintBounds.top >= maxOf(minBounds.bottom, maxBounds.bottom))
+        assertTrue(hintBounds.left <= minBounds.left)
+        assertTrue(hintBounds.right >= maxBounds.right)
+        compose.onAllNodesWithText("Base OpenPrintTag", substring = true).assertCountEquals(1)
+    }
+
+    @Test fun pairErrorUsesShortCopy() {
         val model = model(
             "min_print_temperature" to FieldValue.IntV(220),
             "max_print_temperature" to FieldValue.IntV(245),
@@ -51,7 +72,7 @@ class DraftScreenTest {
         validate.assertIsEnabled()
         min.performTextReplacement("260")
 
-        val error = compose.onNodeWithText("Température buse min (260) doit être ≤ Température buse max (245)")
+        val error = compose.onNodeWithText("Le minimum doit être inférieur ou égal au maximum.")
         error.assertIsDisplayed()
         val hasError = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
         min.assert(hasError)
@@ -154,7 +175,7 @@ class DraftScreenTest {
         val size = checkNotNull(model.review.value.size)
         assertTrue(size > MAIN_REGION_SIZE)
         show(model)
-        compose.onNodeWithContentDescription("Tag rempli à 100 %").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tag rempli à 100\u00a0%").assertIsDisplayed()
         compose.onNodeWithText("Trop de données pour le tag : retire des champs").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur un tag").assertIsNotEnabled()
     }

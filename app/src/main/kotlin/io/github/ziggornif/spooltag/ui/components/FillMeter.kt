@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 
 @Composable
 internal fun FillMeter(used: Int, capacity: Int) {
@@ -20,12 +21,12 @@ internal fun FillMeter(used: Int, capacity: Int) {
     val percent = (fraction * 100).roundToInt()
     Column(
         Modifier.clearAndSetSemantics {
-            contentDescription = "Tag rempli à ${formatNumber(percent)} %"
+            contentDescription = "Tag rempli à ${formatNumber(percent).withUnit("%")}"
             progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
         },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ProgressBar(progress = { fraction })
-        Text("${formatNumber(used)} / ${formatNumber(capacity)} o · ${formatNumber(percent)} %", style = MaterialTheme.typography.bodySmall)
+        Text("${formatNumber(used)} / ${formatNumber(capacity).withUnit("o")} · ${formatNumber(percent).withUnit("%")}", style = MaterialTheme.typography.bodySmall)
     }
 }
