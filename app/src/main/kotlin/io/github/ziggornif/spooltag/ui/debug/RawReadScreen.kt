@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.displayHex
 
 @Composable
 internal fun RawReadScreen(
@@ -143,7 +144,7 @@ private fun formatValue(value: FieldValue, enumItems: Map<Int, String>?): String
     is FieldValue.EnumV -> enumItems?.get(value.value)?.let { "$it (${formatNumber(value.value)})" } ?: formatNumber(value.value)
     is FieldValue.EnumArr -> value.values.joinToString { enumItems?.get(it) ?: formatNumber(it) }
     is FieldValue.Timestamp -> formatNumber(value.value)
-    is FieldValue.Rgba -> "#${value.value.toHexString()}"
+    is FieldValue.Rgba -> value.displayHex()
     is FieldValue.Lab -> "${formatNumber(value.l)} ; ${formatNumber(value.a)} ; ${formatNumber(value.b)}"
     is FieldValue.UuidV -> value.value.toString()
 }

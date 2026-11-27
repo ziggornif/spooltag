@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithTag
 import io.github.ziggornif.spooltag.data.SnapshotFixture
+import io.github.ziggornif.spooltag.data.MaterialRow
+import io.github.ziggornif.spooltag.data.PackageRow
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -26,6 +28,31 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h800dp")
 class LibraryScreenTest : SnapshotFixture() {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun packageLabelsShowEmptyWeight() {
+        val material = MaterialRow(
+            "orange", null, "prusament", "PETG Prusa Orange", "FFF", "PETG", null, null,
+            """{"filament_diameter":1.75}""",
+        )
+        fun spool(slug: String, weight: Int, emptyWeight: Int) = PackageRow(
+            slug, null, material.slug, 123,
+            """{"nominal_netto_full_weight":$weight,"container_outer_diameter":200,"empty_container_weight":$emptyWeight}""",
+        )
+        val old = spool("old", 1000, 186)
+        val newer = spool("new", 1000, 277)
+        val smaller = spool("small", 500, 186)
+        val duplicate = newer.copy(slug = "duplicate", gtin = 456)
+        val options = packageOptions(PackageChoice(material, listOf(old, newer, duplicate, smaller)))
+        assertEquals(listOf(smaller, newer, old), options.map { it.pkg })
+        assertEquals(
+            listOf(
+                "500\u00a0g · 1,75\u00a0mm · Bobine Ø 200\u00a0mm · vide 186\u00a0g",
+                "1\u202f000\u00a0g · 1,75\u00a0mm · Bobine Ø 200\u00a0mm · vide 277\u00a0g",
+                "1\u202f000\u00a0g · 1,75\u00a0mm · Bobine Ø 200\u00a0mm · vide 186\u00a0g",
+            ),
+            options.map { it.label },
+        )
+    }
 
     @Test fun resultShowsTemperatureRange() {
         val model = LibraryViewModel(repository, Dispatchers.Unconfined, initialQuery = "Prusament ASA Jet Black")

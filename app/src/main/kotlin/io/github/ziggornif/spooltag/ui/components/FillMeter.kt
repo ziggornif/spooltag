@@ -19,14 +19,17 @@ import io.github.ziggornif.spooltag.ui.draft.withUnit
 internal fun FillMeter(used: Int, capacity: Int) {
     val fraction = if (capacity > 0) (used.toFloat() / capacity).coerceIn(0f, 1f) else 0f
     val percent = (fraction * 100).roundToInt()
+    val label = "Tag rempli à ${formatNumber(percent).withUnit("%")}"
     Column(
-        Modifier.clearAndSetSemantics {
-            contentDescription = "Tag rempli à ${formatNumber(percent).withUnit("%")}"
-            progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-        },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ProgressBar(progress = { fraction })
-        Text("${formatNumber(used)} / ${formatNumber(capacity).withUnit("o")} · ${formatNumber(percent).withUnit("%")}", style = MaterialTheme.typography.bodySmall)
+        ProgressBar(
+            progress = { fraction },
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = "${formatNumber(used)} octets sur ${formatNumber(capacity)}"
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+            },
+        )
+        Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }

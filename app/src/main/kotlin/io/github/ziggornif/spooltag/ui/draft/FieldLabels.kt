@@ -187,7 +187,21 @@ internal fun formatNumber(value: Long): String = frenchNumberFormat().format(val
 internal fun formatNumber(value: Int): String = formatNumber(value.toLong())
 
 internal fun FieldDef.displayWithUnit(value: FieldValue?): String {
+    if (name == "drying_time" && value is FieldValue.IntV) return formatDuration(value.value)
     return display(value).withUnit(fieldLabel(name).unit.takeIf { value != null })
+}
+
+private fun formatDuration(minutes: Long): String {
+    val hours = minutes / 60
+    val remainder = minutes % 60
+    if (hours <= 0) return formatNumber(minutes).withUnit("min")
+    val hourText = formatNumber(hours).withUnit("h")
+    return if (remainder == 0L) hourText else "$hourText\u00a0${formatNumber(remainder).withUnit("min")}"
+}
+
+internal fun FieldValue.Rgba.displayHex(): String {
+    val end = if (value.size == 4 && value[3] == 0xff.toByte()) 3 else value.size
+    return "#${value.toHexString(endIndex = end, format = HexFormat.UpperCase)}"
 }
 
 internal fun String.withUnit(unit: String?): String = if (unit == null) this else "$this\u00a0$unit"

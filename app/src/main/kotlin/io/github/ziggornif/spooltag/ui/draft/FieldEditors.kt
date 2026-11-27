@@ -72,7 +72,7 @@ internal fun FieldDef.display(value: FieldValue?): String = when (value) {
     is FieldValue.EnumV -> enumText(value.value)
     is FieldValue.EnumArr -> value.values.joinToString(", ", transform = ::enumText)
     is FieldValue.Timestamp -> dateFormat.format(Instant.ofEpochSecond(value.value))
-    is FieldValue.Rgba -> "#" + value.value.toHexString()
+    is FieldValue.Rgba -> value.displayHex()
     is FieldValue.Lab -> "${formatNumber(value.l)} ; ${formatNumber(value.a)} ; ${formatNumber(value.b)}"
     is FieldValue.UuidV -> value.value.toString()
 }

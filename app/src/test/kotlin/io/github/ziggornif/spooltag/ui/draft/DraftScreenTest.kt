@@ -15,6 +15,8 @@ import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import java.time.Instant
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -118,6 +120,52 @@ class DraftScreenTest {
         compose.onNode(row).assertIsDisplayed()
     }
 
+    @Test fun sectionRowsShowCompactSummaries() {
+        val fields = SpecConfig.bundled().main
+        val petg = checkNotNull(fields.byName("material_type")?.enumItems).entries.single { it.value == "PETG" }.key
+        val tags = checkNotNull(fields.byName("tags")?.enumItems)
+        val model = model(
+            "brand_name" to FieldValue.Str("Prusament"),
+            "material_name" to FieldValue.Str("PETG Prusa Orange"),
+            "material_type" to FieldValue.EnumV(petg),
+            "primary_color" to FieldValue.Rgba("eb5405ff".hexToByteArray()),
+            "transmission_distance" to FieldValue.Num(6.2),
+            "min_print_temperature" to FieldValue.IntV(240),
+            "max_print_temperature" to FieldValue.IntV(260),
+            "min_bed_temperature" to FieldValue.IntV(70),
+            "max_bed_temperature" to FieldValue.IntV(90),
+            "nominal_netto_full_weight" to FieldValue.Num(1000.0),
+            "empty_container_weight" to FieldValue.Num(277.0),
+            "container_outer_diameter" to FieldValue.Num(200.0),
+            "density" to FieldValue.Num(1.27),
+            "filament_diameter" to FieldValue.Num(1.75),
+            "drying_temperature" to FieldValue.IntV(55),
+            "drying_time" to FieldValue.IntV(360),
+            "tags" to FieldValue.EnumArr(listOf("matte", "silk", "transparent").map { name ->
+                tags.entries.single { it.value == name }.key
+            }),
+            "manufactured_date" to FieldValue.Timestamp(Instant.parse("2026-05-03T00:00:00Z").epochSecond),
+        )
+        var edited: DraftSection? = null
+        show(model, onEdit = { edited = it })
+        val summaries = mapOf(
+            DraftSection.IDENTITE to "Prusament · PETG",
+            DraftSection.COULEURS to "#EB5405 · TD 6,2",
+            DraftSection.TEMPERATURES to "Buse 240–260\u00a0°C · Plateau 70–90\u00a0°C",
+            DraftSection.PHYSIQUE to "Densité 1,27 · Ø 1,75\u00a0mm",
+            DraftSection.BOBINE to "1\u202f000\u00a0g · vide 277\u00a0g · Ø 200\u00a0mm",
+            DraftSection.SECHAGE to "55\u00a0°C · 6\u00a0h",
+            DraftSection.TAGS to "Mat · Soyeux +1",
+            DraftSection.DATES to "Fabriquée le 03/05/2026",
+        )
+        for ((section, summary) in summaries) {
+            val row = hasText(section.title) and hasText(summary) and hasClickAction()
+            compose.onNode(hasScrollAction()).performScrollToNode(row)
+            compose.onNode(row).assertIsDisplayed().performClick()
+            assertEquals(section, compose.runOnIdle { edited })
+        }
+    }
+
     @Test fun fontScale13NoClipping() {
         val name = "PETG orange translucide haute vitesse pour grandes pièces"
         show(model("material_name" to FieldValue.Str(name)), fontScale = 1.3f)
@@ -175,7 +223,7 @@ class DraftScreenTest {
         val size = checkNotNull(model.review.value.size)
         assertTrue(size > MAIN_REGION_SIZE)
         show(model)
-        compose.onNodeWithContentDescription("Tag rempli à 100\u00a0%").assertIsDisplayed()
+        compose.onNodeWithText("Tag rempli à 100\u00a0%").assertIsDisplayed()
         compose.onNodeWithText("Trop de données pour le tag : retire des champs").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur un tag").assertIsNotEnabled()
     }
@@ -185,11 +233,15 @@ class DraftScreenTest {
         return DraftViewModel(TagDraft(section, section), SpecConfig.bundled())
     }
 
-    private fun show(model: DraftViewModel, fontScale: Float = 1f) {
+    private fun show(
+        model: DraftViewModel,
+        fontScale: Float = 1f,
+        onEdit: (DraftSection) -> Unit = { error("Unexpected edit") },
+    ) {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 SpoolTagTheme {
-                    DraftScreen(model, onBack = {}, onEdit = { error("Unexpected edit") }) {
+                    DraftScreen(model, onBack = {}, onEdit = onEdit) {
                         error("Unexpected write")
                     }
                 }

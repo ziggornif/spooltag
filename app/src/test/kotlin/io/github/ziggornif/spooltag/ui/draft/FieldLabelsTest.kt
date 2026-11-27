@@ -52,4 +52,19 @@ class FieldLabelsTest {
         assertEquals(FieldValue.Num(1234.5), parseField(FieldType.NUMBER, formatNumber(1234.5)))
         assertEquals(FieldValue.IntV(336320), parseField(FieldType.INT, formatNumber(336320)))
     }
+
+    @Test fun hexDropsOpaqueAlpha() {
+        val field = checkNotNull(SpecConfig.bundled().main.byName("primary_color"))
+        fun display(hex: String) = field.displayWithUnit(FieldValue.Rgba(hex.hexToByteArray()))
+        assertEquals("#EB5405", display("eb5405ff"))
+        assertEquals("#EB5405", display("eb5405"))
+        assertEquals("#F47A3A99", display("f47a3a99"))
+    }
+
+    @Test fun durationFormatting() {
+        val field = checkNotNull(SpecConfig.bundled().main.byName("drying_time"))
+        assertEquals("6\u00a0h", field.displayWithUnit(FieldValue.IntV(360)))
+        assertEquals("1\u00a0h\u00a030\u00a0min", field.displayWithUnit(FieldValue.IntV(90)))
+        assertEquals("45\u00a0min", field.displayWithUnit(FieldValue.IntV(45)))
+    }
 }

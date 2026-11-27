@@ -64,9 +64,11 @@ class ComponentsTest {
         }
     }
 
-    @Test fun fillMeterShowsPercent() {
-        compose.setContent { SpoolTagTheme { FillMeter(105, 206) } }
-        compose.onNodeWithContentDescription("Tag rempli à 51\u00a0%").assertIsDisplayed()
+    @Test fun fillMeterLabelIsPercent() {
+        compose.setContent { SpoolTagTheme { FillMeter(158, 206) } }
+        compose.onNodeWithText("Tag rempli à 77\u00a0%").assertIsDisplayed()
+        compose.onNodeWithContentDescription("158 octets sur 206").assertIsDisplayed()
+        compose.onNodeWithText("158", substring = true).assertDoesNotExist()
     }
 
     @Test fun noProgressBarHasStopIndicator() {

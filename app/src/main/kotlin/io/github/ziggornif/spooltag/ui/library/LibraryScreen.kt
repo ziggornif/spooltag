@@ -239,8 +239,7 @@ private fun GenericChip(label: String, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PackageSheet(choice: PackageChoice, onDismiss: () -> Unit, onSelect: (PackageRow) -> Unit) {
-    val labels = remember(choice) { choice.packages.associate { it.slug to packageLabel(choice.material, it) } }
-    val counts = remember(labels) { labels.values.groupingBy { it }.eachCount() }
+    val options = remember(choice) { packageOptions(choice) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(
@@ -255,13 +254,12 @@ private fun PackageSheet(choice: PackageChoice, onDismiss: () -> Unit, onSelect:
             style = MaterialTheme.typography.titleLarge,
         )
         LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(16.dp)) {
-            items(choice.packages, key = { it.slug }) { pkg ->
-                val label = labels.getValue(pkg.slug)
+            items(options, key = { it.pkg.slug }) { option ->
                 TextButton(
-                    onClick = { onSelect(pkg) },
+                    onClick = { onSelect(option.pkg) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = SpoolTagTheme.colors.accentText),
-                ) { Text(if (counts.getValue(label) == 1) label else "$label · ${pkg.gtin ?: pkg.slug}") }
+                ) { Text(option.label) }
             }
         }
         TextButton(
@@ -272,15 +270,31 @@ private fun PackageSheet(choice: PackageChoice, onDismiss: () -> Unit, onSelect:
     }
 }
 
-private fun packageLabel(material: MaterialRow, pkg: PackageRow): String {
-    val materialFields = JSONObject(material.fieldsJson)
-    val packageFields = JSONObject(pkg.fieldsJson)
-    fun measurement(name: String, fields: JSONObject): String? =
-        fields.number(name)?.let { formatNumber(it).withUnit(fieldLabel(name).unit) }
-    val details = listOfNotNull(
-        measurement("nominal_netto_full_weight", packageFields),
-        measurement("filament_diameter", packageFields) ?: measurement("filament_diameter", materialFields),
-        measurement("container_outer_diameter", packageFields)?.let { "Bobine Ø $it" },
-    )
-    return details.joinToString(" · ").ifBlank { pkg.slug }
+internal data class PackageOption(
+    val pkg: PackageRow,
+    val label: String,
+    val weight: Double?,
+    val emptyWeight: Double?,
+)
+
+internal fun packageOptions(choice: PackageChoice): List<PackageOption> {
+    val materialFields = JSONObject(choice.material.fieldsJson)
+    fun measurement(name: String, value: Double?): String? =
+        value?.let { formatNumber(it).withUnit(fieldLabel(name).unit) }
+    return choice.packages.map { pkg ->
+        val fields = JSONObject(pkg.fieldsJson)
+        val weight = fields.number("nominal_netto_full_weight")
+        val emptyWeight = fields.number("empty_container_weight")
+        val diameter = fields.number("filament_diameter") ?: materialFields.number("filament_diameter")
+        val label = listOfNotNull(
+            measurement("nominal_netto_full_weight", weight),
+            measurement("filament_diameter", diameter),
+            measurement("container_outer_diameter", fields.number("container_outer_diameter"))?.let { "Bobine Ø $it" },
+            measurement("empty_container_weight", emptyWeight)?.let { "vide $it" },
+        ).joinToString(" · ").ifEmpty { "Conditionnement non renseigné" }
+        PackageOption(pkg, label, weight, emptyWeight)
+    }.sortedWith(
+        compareBy<PackageOption, Double?>(nullsLast()) { it.weight }
+            .thenByDescending { it.emptyWeight },
+    ).distinctBy { it.label }
 }
