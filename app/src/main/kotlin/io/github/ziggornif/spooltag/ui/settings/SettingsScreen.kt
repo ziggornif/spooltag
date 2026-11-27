@@ -52,7 +52,7 @@ internal fun SettingsScreen(model: SettingsViewModel) {
             Text(if (state.refreshing) "Actualisation…" else "Rafraîchir la base")
         }
         Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}")
-        Text("Licence MIT")
+        Text("Licences — SpoolTag : MIT · Space Grotesk et Inter : SIL OFL 1.1")
         TextButton(onClick = { uriHandler.openUri("https://github.com/ziggornif/spooltag") }) {
             Text("Dépôt GitHub")
         }

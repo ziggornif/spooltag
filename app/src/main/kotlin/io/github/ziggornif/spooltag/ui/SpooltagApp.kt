@@ -1,10 +1,8 @@
 package io.github.ziggornif.spooltag.ui
 
 import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -34,6 +32,7 @@ import io.github.ziggornif.spooltag.ui.settings.SettingsViewModel
 import io.github.ziggornif.spooltag.ui.tag.AuxEditScreen
 import io.github.ziggornif.spooltag.ui.tag.TagDetailsScreen
 import io.github.ziggornif.spooltag.ui.tag.TagFlow
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import okhttp3.OkHttpClient
 import io.github.ziggornif.spooltag.draft.TagDraft
 import io.github.ziggornif.spooltag.ui.debug.RawReadScreen
@@ -56,14 +55,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
     val container = application.container
     val tagFlow = viewModel { TagFlow() }
     var scanBusy by remember { mutableStateOf(false) }
-    val dark = isSystemInDarkTheme()
-    val colors = when {
-        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = colors) {
+    SpoolTagTheme {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: "home"
