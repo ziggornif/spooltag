@@ -24,6 +24,7 @@ import io.github.ziggornif.spooltag.ui.ColorSwatch
 import io.github.ziggornif.spooltag.ui.draft.displayWithUnit
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.draft.isPresent
 import io.github.ziggornif.spooltag.ui.nfc.IRREVERSIBLE_MESSAGE
 import io.github.ziggornif.spooltag.ui.nfc.UNKNOWN_PROTECTION_MESSAGE
 
@@ -51,13 +52,16 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
             Protection.PROTECT_PAGE_UNLOCKABLE -> "Mot de passe requis"
             Protection.UNKNOWN -> "Inconnue"
         }
-        Text("${fieldLabel("write_protection").name} · $protection")
+        if (main.section.values["write_protection"].isPresent()) {
+            Text("${fieldLabel("write_protection").name} · $protection")
+        }
 
         Text("Suivi de la bobine", style = MaterialTheme.typography.titleLarge)
         when {
             aux == null -> Text("Ce tag n’a pas de zone auxiliaire")
             aux.corrupt -> Text("Les données de suivi sont illisibles.")
-            aux.section.values.isEmpty() && aux.section.unknown.isEmpty() -> Text("Aucune donnée de suivi")
+            aux.section.values.values.none { it.isPresent() } && aux.section.unknown.isEmpty() ->
+                Text("Aucune donnée de suivi")
             else -> TagFields(aux.section.values, spec.aux)
         }
         if (remaining != null && !main.corrupt && aux?.corrupt != true) {
@@ -78,6 +82,7 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
 private fun TagFields(values: Map<String, FieldValue>, fields: FieldSet, order: Iterable<String> = values.keys) {
     for (name in order) {
         val value = values[name] ?: continue
+        if (!value.isPresent()) continue
         val field = fields.byName(name) ?: continue
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (value is FieldValue.Rgba) ColorSwatch("#" + value.value.toHexString())

@@ -79,6 +79,98 @@ private val labels = mapOf(
 
 fun fieldLabel(field: String): FieldLabel = labels[field] ?: FieldLabel(field)
 
+private val enumLabels = mapOf(
+    "filtration_recommended" to "Filtration recommandée",
+    "biocompatible" to "Biocompatible",
+    "home_compostable" to "Compostable à domicile",
+    "industrially_compostable" to "Compostable industriellement",
+    "bio_based" to "Biosourcé",
+    "antibacterial" to "Antibactérien",
+    "air_filtering" to "Filtre l’air",
+    "abrasive" to "Abrasif",
+    "foaming" to "Expansible à l’extrusion",
+    "castable" to "Pour moulage à modèle perdu",
+    "self_extinguishing" to "Auto-extinguible",
+    "paramagnetic" to "Paramagnétique",
+    "radiation_shielding" to "Protection contre les rayonnements",
+    "high_temperature" to "Résistant aux hautes températures",
+    "high_speed" to "Impression rapide",
+    "uv_resistant" to "Résistant aux UV",
+    "esd_safe" to "Dissipatif électrostatique (ESD)",
+    "conductive" to "Conducteur électrique",
+    "emi_shielding" to "Blindage électromagnétique",
+    "blend" to "Mélange de polymères ou d’additifs",
+    "water_soluble" to "Soluble dans l’eau",
+    "ipa_soluble" to "Soluble dans l’alcool isopropylique",
+    "limonene_soluble" to "Soluble dans le limonène",
+    "acetone_soluble" to "Soluble dans l’acétone",
+    "low_outgassing" to "Faible dégazage",
+    "matte" to "Mat",
+    "silk" to "Soyeux",
+    "translucent" to "Translucide",
+    "transparent" to "Transparent",
+    "without_pigments" to "Sans pigments",
+    "iridescent" to "Irisé",
+    "pearlescent" to "Nacré",
+    "glitter" to "Pailleté",
+    "glow_in_the_dark" to "Phosphorescent",
+    "neon" to "Fluorescent",
+    "illuminescent_color_change" to "Luminescence de couleur différente",
+    "temperature_color_change" to "Thermochromique",
+    "gradual_color_change" to "Dégradé de couleurs",
+    "coextruded" to "Couleurs coextrudées",
+    "contains_carbon" to "Contient du carbone",
+    "contains_carbon_fiber" to "Contient des fibres de carbone",
+    "contains_carbon_nano_tubes" to "Contient des nanotubes de carbone",
+    "contains_graphene" to "Contient du graphène",
+    "contains_glass" to "Contient du verre",
+    "contains_glass_fiber" to "Contient des fibres de verre",
+    "contains_kevlar" to "Contient du Kevlar",
+    "contains_ptfe" to "Contient du PTFE",
+    "contains_stone" to "Contient de la pierre",
+    "contains_magnetite" to "Contient de la magnétite",
+    "contains_organic_material" to "Contient des matières organiques",
+    "contains_cork" to "Contient du liège",
+    "contains_wax" to "Contient de la cire",
+    "contains_wood" to "Contient du bois",
+    "contains_algae" to "Contient des algues",
+    "contains_bamboo" to "Contient du bambou",
+    "contains_pine" to "Contient du pin",
+    "contains_ceramic" to "Contient de la céramique",
+    "contains_boron_carbide" to "Contient du carbure de bore",
+    "contains_metal" to "Contient du métal",
+    "contains_bronze" to "Contient du bronze",
+    "contains_iron" to "Contient du fer",
+    "contains_steel" to "Contient de l’acier",
+    "contains_silver" to "Contient de l’argent",
+    "contains_copper" to "Contient du cuivre",
+    "contains_aluminium" to "Contient de l’aluminium",
+    "contains_brass" to "Contient du laiton",
+    "contains_tungsten" to "Contient du tungstène",
+    "imitates_wood" to "Imitation bois",
+    "imitates_metal" to "Imitation métal",
+    "imitates_marble" to "Imitation marbre",
+    "imitates_stone" to "Imitation pierre",
+    "lithophane" to "Pour lithophanie",
+    "recycled" to "Contient des matières recyclées",
+    "limited_edition" to "Édition limitée",
+    "ul_2818" to "UL 2818",
+    "ul_94_v0" to "UL 94 V-0",
+    "ul_2904" to "UL 2904",
+)
+
+internal fun FieldDef.enumText(key: Int): String {
+    val specName = enumItems?.get(key) ?: return key.toString()
+    val label = if (name == "tags" || name == "certifications") enumLabels[specName] else null
+    return label ?: specName.replace('_', ' ')
+}
+
+internal fun FieldValue?.isPresent(): Boolean = when (this) {
+    null -> false
+    is FieldValue.EnumArr -> values.isNotEmpty()
+    else -> true
+}
+
 // A locale-independent decimal point matches the reference representation and is accepted in editors.
 internal fun formatNumber(value: Double): String =
     if (value.isFinite()) BigDecimal(value).setScale(3, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()

@@ -50,10 +50,10 @@ fun DraftScreen(viewModel: DraftViewModel, onWrite: (TagDraft) -> Unit) {
                         val value = review.draft.current.values[name]
                         if (active) {
                             FieldEditor(field, review, viewModel)
-                        } else if (value != null || name in changed) {
+                        } else if (value.isPresent()) {
                             FieldSummary(field, value)
                         }
-                        if (name in changed) {
+                        if (name in changed && (active || value.isPresent())) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),

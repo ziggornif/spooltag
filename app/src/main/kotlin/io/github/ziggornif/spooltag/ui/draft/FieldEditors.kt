@@ -68,8 +68,6 @@ internal fun FieldDef.display(value: FieldValue?): String = when (value) {
     is FieldValue.UuidV -> value.value.toString()
 }
 
-private fun FieldDef.enumText(key: Int): String = enumItems?.get(key)?.replace('_', ' ') ?: key.toString()
-
 @Composable
 internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftViewModel) {
     val name = field.name
@@ -113,7 +111,7 @@ private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, chang
     Column {
         Text(title)
         OutlinedButton(onClick = { expanded = true }) {
-            Text(if (value == null) "Choisir" else field.display(value))
+            Text(if (value.isPresent()) field.display(value) else "Choisir")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("Effacer") }, onClick = {
