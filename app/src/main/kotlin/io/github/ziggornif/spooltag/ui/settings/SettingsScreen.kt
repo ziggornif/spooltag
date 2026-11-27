@@ -26,7 +26,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun SettingsScreen(model: SettingsViewModel) {
+internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -52,6 +52,9 @@ internal fun SettingsScreen(model: SettingsViewModel) {
             Text(if (state.refreshing) "Actualisation…" else "Rafraîchir la base")
         }
         Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}")
+        if (BuildConfig.DEBUG) {
+            TextButton(onClick = onRawRead) { Text("Lecture brute (debug)") }
+        }
         Text("Licences — SpoolTag : MIT · Space Grotesk et Inter : SIL OFL 1.1")
         TextButton(onClick = { uriHandler.openUri("https://github.com/ziggornif/spooltag") }) {
             Text("Dépôt GitHub")

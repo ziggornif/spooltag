@@ -1,6 +1,7 @@
 package io.github.ziggornif.spooltag.ui.nfc
 
 import androidx.lifecycle.ViewModel
+import io.github.ziggornif.spooltag.data.LastSpoolStore
 import io.github.ziggornif.spooltag.nfc.IncompleteWrite
 import io.github.ziggornif.spooltag.nfc.PasswordRequired
 import io.github.ziggornif.spooltag.nfc.TagContent
@@ -36,6 +37,8 @@ internal class TagOperationViewModel(
     private val spec: SpecConfig,
     private val input: Section? = null,
     expectedUid: ByteArray? = null,
+    private val lastSpoolStore: LastSpoolStore? = null,
+    private val auxSource: TagContent? = null,
 ) : ViewModel() {
     private var expectedUid = expectedUid?.copyOf()
     private var pendingUid: ByteArray? = null
@@ -96,12 +99,15 @@ internal class TagOperationViewModel(
             val content = session.read()
             if (content.image.size < 64) throw UnsupportedTag(listOf("NfcV (${content.image.size} octets)"))
             if (content.record == null) throw NoOptRecord()
+            lastSpoolStore?.save(content)
             ScanState.Success(content)
         }
         TagOperation.WRITE -> write(session, uid)
         TagOperation.AUX -> {
-            session.updateAux(checkNotNull(input).copy(values = input.values - "workgroup",
-                untouchedRaw = emptyMap(), unknown = emptyList()), ::reportProgress)
+            val patch = checkNotNull(input).copy(values = input.values - "workgroup",
+                untouchedRaw = emptyMap(), unknown = emptyList())
+            session.updateAux(patch, ::reportProgress)
+            auxSource?.let { lastSpoolStore?.save(it, patch.values) }
             ScanState.Success()
         }
         TagOperation.REUSE -> {

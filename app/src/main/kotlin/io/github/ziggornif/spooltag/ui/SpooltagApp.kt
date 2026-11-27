@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.ziggornif.spooltag.BuildConfig
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.data.SnapshotSync
@@ -40,10 +41,12 @@ import io.github.ziggornif.spooltag.ui.draft.DraftScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftViewModel
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
 import io.github.ziggornif.spooltag.ui.home.HomeScreen
+import io.github.ziggornif.spooltag.ui.home.HomeViewModel
 import io.github.ziggornif.spooltag.ui.library.LibraryScreen
 import io.github.ziggornif.spooltag.ui.library.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}&reuse={reuse}"
 private const val LIBRARY_ROUTE = "library?query={query}"
@@ -55,6 +58,8 @@ internal fun SpooltagApp(reader: NfcReaderController) {
     val application = context.applicationContext as SpooltagApplication
     val container = application.container
     val tagFlow = viewModel { TagFlow() }
+    val homeModel = viewModel { HomeViewModel(application) }
+    val lastSpoolStore = homeModel.lastSpoolStore
     var scanBusy by remember { mutableStateOf(false) }
     SpoolTagTheme {
         val nav = rememberNavController()
@@ -62,9 +67,9 @@ internal fun SpooltagApp(reader: NfcReaderController) {
         val route = entry?.destination?.route ?: "home"
         Scaffold(
             topBar = {
-                if (route != LIBRARY_ROUTE && route != "library/reuse") TopAppBar(
+                if (route != "home" && route != LIBRARY_ROUTE && route != "library/reuse") TopAppBar(
                     title = {
-                        if (route != "home") Text(when (route) {
+                        Text(when (route) {
                             DRAFT_ROUTE -> "Vérifier la bobine"
                             "scan/write" -> "Écrire sur un tag"
                             "scan/read" -> "Lire un tag"
@@ -77,15 +82,21 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         })
                     },
                     navigationIcon = {
-                        if (route != "home") {
-                            TextButton(enabled = !scanBusy, onClick = { nav.navigateUp() }) { Text("Retour") }
-                        }
+                        TextButton(enabled = !scanBusy, onClick = { nav.navigateUp() }) { Text("Retour") }
                     },
                 )
             },
         ) { padding ->
             NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
-                composable("home") { HomeScreen { nav.navigate(it) } }
+                composable("home") {
+                    val lastSpool by lastSpoolStore.spool.collectAsState()
+                    val snapshotDate by produceState<Instant?>(null) {
+                        value = withContext(Dispatchers.IO) {
+                            runCatching { application.databaseHolder.info().builtAt }.getOrNull()
+                        }
+                    }
+                    HomeScreen(lastSpool, snapshotDate, Modifier.consumeWindowInsets(padding)) { nav.navigate(it) }
+                }
                 for (libraryRoute in listOf(LIBRARY_ROUTE, "library/reuse")) {
                     val isReuse = libraryRoute == "library/reuse"
                     val arguments = if (isReuse) emptyList() else listOf(
@@ -150,7 +161,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         }
                     }
                 }
-                composable("debug") { backStack ->
+                if (BuildConfig.DEBUG) composable("debug") { backStack ->
                     RawReadScreen(reader, visible = entry == backStack, isCurrent = { nav.currentBackStackEntry == backStack },
                         onBack = { nav.navigateUp() })
                 }
@@ -173,7 +184,12 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         ) {
                             CenteredText("Cette opération n’est plus disponible. Reviens à l’écran précédent.")
                         } else {
-                            val model = viewModel { TagOperationViewModel(operation, container.spec, input, expected) }
+                            val model = viewModel {
+                                TagOperationViewModel(
+                                    operation, container.spec, input, expected, lastSpoolStore,
+                                    auxSource = tagFlow.details.takeIf { operation == TagOperation.AUX },
+                                )
+                            }
                             ScanScreen(
                                 model, reader, visible = entry == backStack,
                                 isCurrent = { nav.currentBackStackEntry == backStack },
@@ -220,7 +236,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         val sync = SnapshotSync(application.databaseHolder, OkHttpClient())
                         SettingsViewModel(application.databaseHolder::info, sync::lastOutcome, sync::syncNow)
                     }
-                    SettingsScreen(model)
+                    SettingsScreen(model) { nav.navigate("debug") }
                 }
             }
         }
