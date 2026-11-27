@@ -15,15 +15,15 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 
 @Composable
-internal fun SpoolSwatch(color: Color?, size: Dp, transparent: Boolean = false) {
+internal fun SpoolSwatch(color: Color?, size: Dp, modifier: Modifier = Modifier) {
     val ring = SpoolTagTheme.colors.swatchRing
-    Canvas(Modifier.size(size)) {
+    Canvas(modifier.size(size)) {
         val radius = this.size.minDimension / 2
         val stroke = 2.dp.toPx().coerceAtMost(radius)
         if (radius <= 0f) return@Canvas
 
         color?.let { drawCircle(it, radius) }
-        if (color != null && transparent) {
+        if (color != null && color.alpha < 1f) {
             val bounds = Rect(center, radius)
             clipPath(Path().apply { addOval(bounds) }) {
                 val spacing = 5.dp.toPx()

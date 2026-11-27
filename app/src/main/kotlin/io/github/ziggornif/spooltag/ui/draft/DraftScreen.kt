@@ -72,7 +72,7 @@ fun DraftScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                val color = (values["primary_color"] as? FieldValue.Rgba)?.let(::draftSwatchColor)
+                val color = (values["primary_color"] as? FieldValue.Rgba)?.toSwatchColor()
                 val subtitle = listOfNotNull(
                     display("brand_name"), display("material_type"), packageWeight,
                 ).filter(String::isNotBlank).joinToString(" · ")
@@ -82,7 +82,7 @@ fun DraftScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SpoolSwatch(color, size = 64.dp, transparent = color != null && color.alpha < 1f)
+                        SpoolSwatch(color, size = 64.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 display("material_name")?.takeIf(String::isNotBlank) ?: "Bobine",

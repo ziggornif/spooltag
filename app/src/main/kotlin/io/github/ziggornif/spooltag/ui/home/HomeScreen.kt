@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -27,6 +26,7 @@ import io.github.ziggornif.spooltag.data.LastSpool
 import io.github.ziggornif.spooltag.ui.brand.SpooltagLogo
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
+import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
@@ -123,8 +123,7 @@ internal fun HomeScreen(
 
 @Composable
 private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
-    val rgba = spool.color?.takeIf { it.length == 8 }?.toLongOrNull(16)
-    val color = rgba?.let { Color((it ushr 8) or ((it and 0xFF) shl 24)) }
+    val color = swatchColorFromHex(spool.color)
     val relativeTime = frenchRelativeTime(spool.readAtMillis)
     val details = listOfNotNull(spool.brand, relativeTime).joinToString(" · ")
     Surface(onClick = onClick, shape = MaterialTheme.shapes.large) {

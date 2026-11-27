@@ -1,6 +1,8 @@
 package io.github.ziggornif.spooltag.ui.tag
 
 import android.app.Application
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.ziggornif.spooltag.nfc.FakeSlix2Tag
@@ -25,6 +27,13 @@ import org.robolectric.annotation.GraphicsMode
 class TagDetailsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val spec = SpecConfig.bundled()
+
+    @Test fun scannedPrusamentShowsOrangeSwatch() {
+        show(realSpoolSession(spec).read())
+
+        val pixels = compose.onNodeWithTag("tag-primary-swatch").captureToImage().toPixelMap()
+        assertEquals(Color(0xFFEB5405), pixels[pixels.width / 2, pixels.height / 2])
+    }
 
     @Test fun emptyListFieldHidden() {
         val content = realSpoolSession(spec).read()

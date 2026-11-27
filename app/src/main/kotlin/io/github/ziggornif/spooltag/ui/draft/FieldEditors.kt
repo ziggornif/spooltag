@@ -25,13 +25,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
+import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.ZoneOffset
@@ -110,8 +110,8 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                     else -> null
                 },
                 leadingIcon = if (field.type == FieldType.COLOR_RGBA) ({
-                    val swatch = (parseField(field.type, text) as? FieldValue.Rgba)?.let(::draftSwatchColor)
-                    SpoolSwatch(swatch, size = 24.dp, transparent = swatch != null && swatch.alpha < 1f)
+                    val swatch = (parseField(field.type, text) as? FieldValue.Rgba)?.toSwatchColor()
+                    SpoolSwatch(swatch, size = 24.dp)
                 }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = when (field.type) {
                     FieldType.INT -> KeyboardType.Number
@@ -121,13 +121,6 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
             )
         }
     }
-}
-
-internal fun draftSwatchColor(value: FieldValue.Rgba): Color? {
-    val bytes = value.value
-    if (bytes.size !in 3..4) return null
-    fun channel(index: Int) = bytes[index].toUByte().toInt() / 255f
-    return Color(channel(0), channel(1), channel(2), if (bytes.size == 4) channel(3) else 1f)
 }
 
 @Composable

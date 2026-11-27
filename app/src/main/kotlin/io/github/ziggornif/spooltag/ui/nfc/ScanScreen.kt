@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -60,6 +59,7 @@ import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.Step
 import io.github.ziggornif.spooltag.ui.components.StepList
 import io.github.ziggornif.spooltag.ui.components.StepState
+import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.tag.PasswordDialog
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import kotlinx.coroutines.Dispatchers
@@ -226,18 +226,14 @@ private fun ScanOutlinedButton(label: String, enabled: Boolean, onClick: () -> U
 private fun ScanMaterialPill(material: Section?) {
     val values = material?.values ?: return
     val name = (values["material_name"] as? FieldValue.Str)?.value?.takeIf { it.isNotBlank() } ?: return
-    val rgba = (values["primary_color"] as? FieldValue.Rgba)?.value
-    val alpha = rgba?.getOrNull(3)?.toUByte()?.toInt() ?: 255
-    val color = rgba?.takeIf { it.size == 3 || it.size == 4 }?.let {
-        Color(it[0].toUByte().toInt(), it[1].toUByte().toInt(), it[2].toUByte().toInt(), alpha)
-    }
+    val color = (values["primary_color"] as? FieldValue.Rgba)?.toSwatchColor()
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpoolSwatch(color, 18.dp, transparent = alpha < 255)
+            SpoolSwatch(color, 18.dp)
             Text(name, style = MaterialTheme.typography.labelLarge)
         }
     }

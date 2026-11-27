@@ -9,7 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -22,6 +22,7 @@ import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.StatTile
+import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.draft.displayWithUnit
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -51,7 +52,7 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
     ) {
         TagCard {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                TagSwatch(values["primary_color"], 64)
+                TagSwatch(values["primary_color"], 64, Modifier.testTag("tag-primary-swatch"))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text((values["material_name"] as? FieldValue.Str)?.value.orEmpty()
                         .ifBlank { "Bobine scannée" }, style = MaterialTheme.typography.headlineLarge)
@@ -77,6 +78,7 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
                         progress = { (remaining / total).toFloat().coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
                         trackColor = colors.surfaceVariant,
+                        drawStopIndicator = {},
                     )
                 }
                 estimatedMeters(values, remaining)?.let {
@@ -176,11 +178,9 @@ private fun TagFields(values: Map<String, FieldValue>, fields: FieldSet) {
 }
 
 @Composable
-private fun TagSwatch(value: FieldValue?, size: Int) {
-    val color = (value as? FieldValue.Rgba)?.value?.takeIf { it.size == 4 }?.let {
-        Color(it[0].toUByte().toInt(), it[1].toUByte().toInt(), it[2].toUByte().toInt(), it[3].toUByte().toInt())
-    }
-    SpoolSwatch(color, size.dp, transparent = color != null && color.alpha < 1f)
+private fun TagSwatch(value: FieldValue?, size: Int, modifier: Modifier = Modifier) {
+    val color = (value as? FieldValue.Rgba)?.toSwatchColor()
+    SpoolSwatch(color, size.dp, modifier)
 }
 
 internal fun protectionBadge(protection: Protection): String = when (protection) {

@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -27,6 +26,7 @@ import io.github.ziggornif.spooltag.data.PackageRow
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.TopBar
+import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.draft.enumText
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -155,7 +155,7 @@ private fun BrandChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val swatch = remember(material.primaryColor) { swatchColor(material.primaryColor) }
+    val swatch = remember(material.primaryColor) { swatchColorFromHex(material.primaryColor) }
     val type = remember(material.type, material.abbreviation) {
         val field = SpecConfig.bundled().main.byName("material_type")
         val abbreviation = material.type ?: material.abbreviation
@@ -172,7 +172,7 @@ private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Un
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpoolSwatch(swatch, size = 40.dp, transparent = swatch != null && swatch.alpha < 1f)
+            SpoolSwatch(swatch, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(material.name, style = MaterialTheme.typography.titleSmall)
                 if (summary.isNotBlank()) {
@@ -263,16 +263,6 @@ private fun PackageSheet(choice: PackageChoice, onDismiss: () -> Unit, onSelect:
             modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp).heightIn(min = 48.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = SpoolTagTheme.colors.accentText),
         ) { Text("Annuler") }
-    }
-}
-
-private fun swatchColor(hex: String?): Color? {
-    val digits = hex?.trim()?.removePrefix("#") ?: return null
-    val value = digits.toLongOrNull(16) ?: return null
-    return when (digits.length) {
-        6 -> Color(value or 0xFF000000)
-        8 -> Color((value ushr 8) or ((value and 0xFF) shl 24))
-        else -> null
     }
 }
 

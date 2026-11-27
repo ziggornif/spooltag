@@ -30,6 +30,7 @@ internal fun FillMeter(used: Int, capacity: Int) {
             progress = { fraction },
             modifier = Modifier.fillMaxWidth(),
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            drawStopIndicator = {},
         )
         Text("$used / $capacity o · $percent %", style = MaterialTheme.typography.bodySmall)
     }
