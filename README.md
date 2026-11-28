@@ -4,6 +4,16 @@
 
 SpoolTag is a native Android app for writing, reading, updating, and reusing OpenPrintTag NFC tags on filament spools. Search the material library by brand or filament, review the prefilled fields, and write a tag. You can also update the consumed weight and other spool tracking fields on an existing tag.
 
+<p align="center">
+  <img src="docs/screenshots/home-lastspool-dark.png" width="240" alt="Home screen with the last scanned spool">
+  &nbsp;
+  <img src="docs/screenshots/tag-dark.png" width="240" alt="Scanned spool with remaining weight">
+  &nbsp;
+  <img src="docs/screenshots/review-dark.png" width="240" alt="Review screen before writing a tag">
+</p>
+
+More in [Screenshots](#screenshots).
+
 **Status:** v1 features and UI are complete. Reading and tracking updates are verified on a real Prusament tag with a Fairphone 6; printer-side checks with the Prusa Core One+ are in progress. The app uses French labels and requires Android 10 or later. Follow the [acceptance checklist](docs/acceptance.md) for the Fairphone 6 and Prusa Core One+.
 
 ## Supported tags
