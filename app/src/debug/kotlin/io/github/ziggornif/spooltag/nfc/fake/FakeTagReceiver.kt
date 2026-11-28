@@ -9,6 +9,7 @@ class FakeTagReceiver(private val implicitOnly: Boolean = false) : BroadcastRece
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION) return
         if (implicitOnly && (intent.component != null || intent.`package` != null)) return
+        if (intent.hasExtra("nfc")) FakeTags.simulateNfcEnabled = intent.getBooleanExtra("nfc", false)
         val name = intent.getStringExtra("tag") ?: return
         if (intent.getBooleanExtra("reset", false)) FakeTags.reset(name)
         FakeTags.get(name)?.let(TagDiscoveryBus::deliver)

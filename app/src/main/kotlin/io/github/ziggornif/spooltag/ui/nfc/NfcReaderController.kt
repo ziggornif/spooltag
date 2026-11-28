@@ -41,8 +41,13 @@ internal enum class NfcAvailability { ENABLED, OFF, UNAVAILABLE }
 internal class NfcReaderController(private val activity: ComponentActivity) {
     private val adapter = NfcAdapter.getDefaultAdapter(activity)
     val router = NfcDiscoveryRouter<DiscoveredTag>()
-    var availability by mutableStateOf(readAvailability())
-        private set
+    private var hardwareAvailability by mutableStateOf(readAvailability())
+    val availability: NfcAvailability
+        get() = availabilityOverride?.invoke() ?: hardwareAvailability
+
+    companion object {
+        internal var availabilityOverride: (() -> NfcAvailability?)? = null
+    }
     private var token: Any? = null
 
     private fun readAvailability() = when {
@@ -52,8 +57,8 @@ internal class NfcReaderController(private val activity: ComponentActivity) {
     }
 
     private fun reconcile() {
-        availability = readAvailability()
-        val shouldEnable = availability == NfcAvailability.ENABLED &&
+        hardwareAvailability = readAvailability()
+        val shouldEnable = hardwareAvailability == NfcAvailability.ENABLED &&
             activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         if (!shouldEnable) {
             disable()

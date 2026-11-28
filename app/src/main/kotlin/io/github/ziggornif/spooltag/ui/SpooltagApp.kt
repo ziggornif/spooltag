@@ -254,7 +254,7 @@ internal fun AppTopBar(route: String, backEnabled: Boolean, onBack: () -> Unit) 
         "scan/write" -> "Écrire sur un tag"
         "scan/read" -> "Lire un tag"
         "scan/reuse" -> "Réutiliser un tag"
-        "scan/aux" -> "Mettre à jour le suivi"
+        "scan/aux" -> "Mettre à jour le poids"
         "settings" -> "Réglages"
         "debug" -> "Lecture brute (debug)"
         else -> null

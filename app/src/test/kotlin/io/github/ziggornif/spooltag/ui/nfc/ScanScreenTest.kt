@@ -13,6 +13,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import io.github.ziggornif.spooltag.nfc.fake.FakeTags
 import io.github.ziggornif.spooltag.nfc.WriteProgress
 import io.github.ziggornif.spooltag.nfc.WriteProgress.Phase
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,31 @@ class ScanScreenTest {
         showReadScan()
         compose.onNodeWithContentDescription("Retour").assertIsDisplayed()
         compose.onNodeWithText("Retour").assertDoesNotExist()
+    }
+
+    @Test fun simulatedNfcHidesUnavailableBanner() {
+        NfcReaderController.availabilityOverride = {
+            NfcAvailability.ENABLED.takeIf { FakeTags.simulateNfcEnabled }
+        }
+        try {
+            showReadScan()
+            val banner = compose.onNodeWithText("NFC indisponible sur cet appareil")
+            banner.assertIsDisplayed()
+            compose.runOnIdle { FakeTags.simulateNfcEnabled = true }
+            banner.assertDoesNotExist()
+            compose.runOnIdle { FakeTags.simulateNfcEnabled = false }
+            banner.assertIsDisplayed()
+        } finally {
+            FakeTags.simulateNfcEnabled = false
+            NfcReaderController.availabilityOverride = null
+        }
+    }
+
+    @Test fun weightScanUsesWeightUpdateTitle() {
+        compose.setContent {
+            SpoolTagTheme { AppTopBar("scan/aux", backEnabled = true, onBack = {}) }
+        }
+        compose.onNodeWithText("Mettre à jour le poids").assertIsDisplayed()
     }
 
     private fun showReadScan() {

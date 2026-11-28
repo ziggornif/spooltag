@@ -1,10 +1,15 @@
 package io.github.ziggornif.spooltag.nfc.fake
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.ziggornif.spooltag.nfc.TagSession
 import io.github.ziggornif.spooltag.opt.container.OptRecord
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 
 object FakeTags {
+    var simulateNfcEnabled by mutableStateOf(false)
+
     private const val PRUSAMENT_IMAGE = "prusament-petg-prusa-orange.bin"
     private data class Fixture(val uid: String, val image: String?)
 
