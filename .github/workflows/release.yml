@@ -1,4 +1,4 @@
-name: Release APK
+name: Release APK and app bundle
 
 on:
   push:
@@ -40,21 +40,23 @@ jobs:
           java-version: '17'
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      - name: Build signed APK
+      - name: Build signed APK and app bundle
         env:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
-      - name: Publish APK
+        run: ./gradlew :app:verifyReleaseHasNoFakeTags :app:bundleRelease :app:assembleRelease
+      - name: Publish APK and app bundle
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           apk="$RUNNER_TEMP/spooltag-${GITHUB_REF_NAME#v}.apk"
+          aab="$RUNNER_TEMP/spooltag-${GITHUB_REF_NAME#v}.aab"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$aab"
           if gh release view "$GITHUB_REF_NAME" > /dev/null; then
-            gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$apk" "$aab" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --generate-notes
+            gh release create "$GITHUB_REF_NAME" "$apk" "$aab" --verify-tag --generate-notes
           fi

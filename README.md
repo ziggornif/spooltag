@@ -50,7 +50,9 @@ Configure these GitHub Actions repository secrets before pushing a version tag:
 - `SIGNING_KEY_ALIAS` identifies the signing key.
 - `SIGNING_KEY_PASSWORD` unlocks the signing key.
 
-Push a tag matching `v*`, for example `v1.0.0`. The release workflow runs `./gradlew assembleRelease` and attaches the signed `spooltag-1.0.0.apk` to the matching GitHub release, creating the release if needed. Local release builds are unsigned by default. To sign locally, set `SIGNING_KEYSTORE_PATH` to the keystore file and supply the same password and alias variables.
+Push a version tag, for example `v1.0.0`. The release workflow runs `assembleRelease` and `bundleRelease` and attaches the signed `spooltag-1.0.0.apk` for sideloading and `spooltag-1.0.0.aab` for Play Console to the matching GitHub release. Local release builds are unsigned by default. To sign locally, set `SIGNING_KEYSTORE_PATH` to the keystore file and supply the same password and alias variables.
+
+For Google Play, enroll in Play App Signing and register the existing release keystore's certificate as the upload certificate. Keep the existing keystore to sign bundles for upload and APKs for GitHub. Google holds the app signing key and uses it to sign the APKs delivered by Play. With separate keys, Android requires an uninstall before switching between a GitHub APK and a Play install. [Play App Signing setup](https://support.google.com/googleplay/android-developer/answer/9842756)
 
 ## Screenshots
 
