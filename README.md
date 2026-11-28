@@ -4,7 +4,7 @@
 
 SpoolTag is a native Android app for writing, reading, updating, and reusing OpenPrintTag NFC tags on filament spools. Search the material library by brand or filament, review the prefilled fields, and write a tag. You can also update the consumed weight and other spool tracking fields on an existing tag.
 
-**Status:** v1 feature implementation is complete. Hardware acceptance is in progress. The app uses French labels and requires Android 10 or later. Follow the [acceptance checklist](docs/acceptance.md) for the Fairphone 6 and Prusa Core One+.
+**Status:** v1 features and UI are complete. Reading and tracking updates are verified on a real Prusament tag with a Fairphone 6; printer-side checks with the Prusa Core One+ are in progress. The app uses French labels and requires Android 10 or later. Follow the [acceptance checklist](docs/acceptance.md) for the Fairphone 6 and Prusa Core One+.
 
 ## Supported tags
 
@@ -29,6 +29,8 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 Run `./gradlew build` to build all modules and run their automated checks. The format tests compare encoded tag images byte for byte with the official OpenPrintTag vectors in `third_party/openprinttag-specification/tests/encode_decode/`. The [real Prusament tag fixture](opt-core/src/test/resources/real-tags/) tests reading, byte-for-byte main-section re-encoding, auxiliary update boundaries, and reuse of a factory tag.
 
+Debug builds can receive simulated NFC tags through `adb`, so every NFC flow runs on an emulator without hardware. Release builds never contain them; `./gradlew check` fails if they do. With an emulator running, `./gradlew :app:connectedDebugAndroidTest` runs the end-to-end flows (read and weigh a spool, write a blank tag, reuse a password-protected tag, refuse locked and unsupported tags, retry an interrupted write). The `e2e` workflow runs them on GitHub Actions nightly and on demand. See [docs/fake-tags.md](docs/fake-tags.md).
+
 ## Release
 
 Configure these GitHub Actions repository secrets before pushing a version tag:
@@ -42,7 +44,46 @@ Push a tag matching `v*`, for example `v1.0.0`. The release workflow runs `./gra
 
 ## Screenshots
 
-Screenshots will be added after on-device acceptance.
+<table>
+  <tr>
+    <td><img src="docs/screenshots/home-lastspool-dark.png" width="200" alt="Home screen with the last scanned spool"></td>
+    <td><img src="docs/screenshots/library-dark.png" width="200" alt="Material library search for Prusament PETG"></td>
+    <td><img src="docs/screenshots/review-dark.png" width="200" alt="Review screen before writing a tag"></td>
+    <td><img src="docs/screenshots/editor-dark.png" width="200" alt="Temperature editor with an inline min/max error"></td>
+  </tr>
+  <tr>
+    <td align="center">Home</td>
+    <td align="center">Material library</td>
+    <td align="center">Review before writing</td>
+    <td align="center">Section editor with inline checks</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/scan-dark.png" width="200" alt="Scan screen waiting for a tag"></td>
+    <td><img src="docs/screenshots/tag-dark.png" width="200" alt="Scanned spool with remaining weight"></td>
+    <td><img src="docs/screenshots/weight-dark.png" width="200" alt="Weight update by weighing the spool"></td>
+    <td><img src="docs/screenshots/write-dark.png" width="200" alt="Verified write with block progress"></td>
+  </tr>
+  <tr>
+    <td align="center">Scan</td>
+    <td align="center">Scanned spool</td>
+    <td align="center">Weigh the spool</td>
+    <td align="center">Verified write</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/home-lastspool-light.png" width="200" alt="Home screen, light theme"></td>
+    <td><img src="docs/screenshots/review-light.png" width="200" alt="Review screen, light theme"></td>
+    <td><img src="docs/screenshots/tag-light.png" width="200" alt="Scanned spool, light theme"></td>
+    <td><img src="docs/screenshots/package-dark.png" width="200" alt="Package choice showing empty spool weights"></td>
+  </tr>
+  <tr>
+    <td align="center">Home (light)</td>
+    <td align="center">Review (light)</td>
+    <td align="center">Scanned spool (light)</td>
+    <td align="center">Package choice</td>
+  </tr>
+</table>
+
+The tag screens were captured on an emulator with a simulated copy of a real Prusament factory tag (see [fake tags](docs/fake-tags.md)).
 
 ## License and credits
 

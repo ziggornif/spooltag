@@ -8,7 +8,7 @@
 
 **Tech Stack:** unchanged (Kotlin, Jetpack Compose Material 3, Navigation Compose, Robolectric + Compose UI tests). Fonts bundled as resources (Space Grotesk, Inter, both SIL OFL 1.1).
 
-**Spec:** validated mockups https://claude.ai/artifact/1DQuUfNhAwf76WCoNUAqKm (7 phone screens, dark theme, real data of the owner's PETG Prusa Orange spool) + this plan. `BRIEF.md` still applies. Logo and colours: `docs/brand/README.md`.
+**Spec:** validated mockups (7 phone screens, dark theme, real data of the owner's PETG Prusa Orange spool; kept privately, the shipped result is in `docs/screenshots/`) + this plan. `BRIEF.md` still applies. Logo and colours: `docs/brand/README.md`.
 
 ## Global Constraints
 
