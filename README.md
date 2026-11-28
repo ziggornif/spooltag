@@ -44,26 +44,45 @@ Push a tag matching `v*`, for example `v1.0.0`. The release workflow runs `./gra
 
 ## Screenshots
 
+### Write a new spool
+
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/home-lastspool-dark.png" width="240" alt="Home screen with the last scanned spool"><br>Home</td>
-    <td align="center" width="33%"><img src="docs/screenshots/library-dark.png" width="240" alt="Material library search for Prusament PETG"><br>Material library</td>
-    <td align="center" width="33%"><img src="docs/screenshots/package-dark.png" width="240" alt="Package choice showing empty spool weights"><br>Package choice</td>
+    <td align="center" width="33%"><img src="docs/screenshots/home-dark.png" width="240" alt="Home screen"><br>1. Home</td>
+    <td align="center" width="33%"><img src="docs/screenshots/library-dark.png" width="240" alt="Material library search for Prusament PETG"><br>2. Find the filament</td>
+    <td align="center" width="33%"><img src="docs/screenshots/package-dark.png" width="240" alt="Package choice showing empty spool weights"><br>3. Pick the package</td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/review-dark.png" width="240" alt="Review screen before writing a tag"><br>Review before writing</td>
-    <td align="center" width="33%"><img src="docs/screenshots/editor-dark.png" width="240" alt="Temperature editor with an inline min/max error"><br>Inline checks</td>
-    <td align="center" width="33%"><img src="docs/screenshots/scan-dark.png" width="240" alt="Scan screen waiting for a tag"><br>Scan</td>
+    <td align="center" width="33%"><img src="docs/screenshots/review-dark.png" width="240" alt="Review screen before writing a tag"><br>4. Review the prefilled tag</td>
+    <td align="center" width="33%"><img src="docs/screenshots/editor-dark.png" width="240" alt="Temperature editor with an inline min/max error"><br>5. Adjust a value, checked as you type</td>
+    <td align="center" width="33%"><img src="docs/screenshots/write-new-dark.png" width="240" alt="Verified write of a whole new tag"><br>6. Write the blank tag</td>
+  </tr>
+</table>
+
+### Track a spool
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/scan-dark.png" width="240" alt="Scan screen waiting for a tag"><br>1. Scan the spool</td>
+    <td align="center" width="33%"><img src="docs/screenshots/tag-dark.png" width="240" alt="Scanned spool with remaining weight"><br>2. See what is left</td>
+    <td align="center" width="33%"><img src="docs/screenshots/weight-dark.png" width="240" alt="Weight update by weighing the spool"><br>3. Weigh it</td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/write-dark.png" width="240" alt="Verified write with block progress"><br>Verified write</td>
-    <td align="center" width="33%"><img src="docs/screenshots/tag-dark.png" width="240" alt="Scanned spool with remaining weight"><br>Scanned spool</td>
-    <td align="center" width="33%"><img src="docs/screenshots/weight-dark.png" width="240" alt="Weight update by weighing the spool"><br>Weigh the spool</td>
+    <td align="center" width="33%"><img src="docs/screenshots/weight-write-dark.png" width="240" alt="Verified write of the tracking region"><br>4. Write only the tracking blocks</td>
+    <td align="center" width="33%"><img src="docs/screenshots/home-lastspool-dark.png" width="240" alt="Home screen with the last scanned spool"><br>5. Back home, last spool shown</td>
+    <td width="33%"></td>
   </tr>
+</table>
+
+### Light theme
+
+The app follows the phone's theme.
+
+<table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/home-lastspool-light.png" width="240" alt="Home screen, light theme"><br>Home (light)</td>
-    <td align="center" width="33%"><img src="docs/screenshots/review-light.png" width="240" alt="Review screen, light theme"><br>Review (light)</td>
-    <td align="center" width="33%"><img src="docs/screenshots/tag-light.png" width="240" alt="Scanned spool, light theme"><br>Scanned spool (light)</td>
+    <td align="center" width="33%"><img src="docs/screenshots/home-lastspool-light.png" width="240" alt="Home screen, light theme"><br>Home</td>
+    <td align="center" width="33%"><img src="docs/screenshots/review-light.png" width="240" alt="Review screen, light theme"><br>Review</td>
+    <td align="center" width="33%"><img src="docs/screenshots/tag-light.png" width="240" alt="Scanned spool, light theme"><br>Scanned spool</td>
   </tr>
 </table>
 
