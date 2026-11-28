@@ -84,6 +84,27 @@ class DatabaseHolderTest : SnapshotFixture() {
         assertEquals(old, holder.info())
     }
 
+    @Test fun startupKeepsNewerInstalledData() {
+        val installed = withSnapshot("newer-installed", "2099-01-01T00:00:00Z", "2000-01-01T00:00:00Z") {
+            holder.swap(it)
+            holder.info()
+        }
+        assertEquals("newer-installed", installed.dataHash)
+        holder.close()
+        DatabaseHolder(context, ::fixtureFreshness, { error("Bundled database should not be copied") }).use {
+            assertEquals(installed, it.info())
+        }
+    }
+
+    @Test fun startupInstallsNewerBundledData() {
+        val bundled = holder.info()
+        holder.close()
+        withSnapshot("older-installed", "2000-01-01T00:00:00Z", "2099-01-01T00:00:00Z") {
+            it.copyTo(live, overwrite = true)
+        }
+        assertEquals(bundled, holder.info())
+    }
+
     @Test fun startupUsesBundledSnapshotWhenReplacementMoveFails() {
         val bundled = holder.info()
         holder.close()
@@ -102,18 +123,25 @@ class DatabaseHolderTest : SnapshotFixture() {
 
     private fun useMover(mover: SnapshotMover) {
         holder.close()
-        holder = DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream, mover)
+        holder = DatabaseHolder(context, ::fixtureFreshness, ::fixtureStream, mover)
         repository = MaterialRepository(holder)
     }
 
-    private fun withSnapshot(hash: String, action: (File) -> Unit) {
+    private fun <T> withSnapshot(
+        hash: String,
+        lastModified: String = "2099-01-01T00:00:00Z",
+        builtAt: String = "2099-01-01T00:00:00Z",
+        action: (File) -> T,
+    ): T {
         val file = File.createTempFile("fixture-", ".db", context.cacheDir)
         try {
             fixtureStream().use { input -> file.outputStream().use { input.copyTo(it) } }
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use {
                 it.execSQL("UPDATE meta SET value = ? WHERE key = 'data_hash'", arrayOf(hash))
+                it.execSQL("UPDATE meta SET value = ? WHERE key = 'last_modified'", arrayOf(lastModified))
+                it.execSQL("UPDATE meta SET value = ? WHERE key = 'built_at'", arrayOf(builtAt))
             }
-            action(file)
+            return action(file)
         } finally {
             file.delete()
         }

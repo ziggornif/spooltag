@@ -11,7 +11,7 @@ import java.time.ZoneOffset
 
 class SettingsViewModelTest {
     @Test fun settingsRefreshShowsOutcome() = runBlocking {
-        val info = SnapshotInfo(Instant.EPOCH, "embedded", 42)
+        val info = SnapshotInfo(Instant.EPOCH, "embedded", 42, Instant.EPOCH)
         val failure = SyncOutcome.Failed("Hors ligne")
         val attempt = Instant.parse("2026-11-27T10:53:00Z")
         val model = SettingsViewModel({ info }, { null }, { failure }, { attempt })
@@ -20,6 +20,16 @@ class SettingsViewModelTest {
         assertEquals(failure, model.state.value.outcome)
         assertEquals(info, model.state.value.info)
         assertEquals(attempt, model.state.value.attemptedAt)
+    }
+
+    @Test fun settingsShowsDataDate() {
+        val info = SnapshotInfo(
+            builtAt = Instant.parse("2026-11-28T12:00:00Z"),
+            dataHash = "embedded",
+            materialCount = 42,
+            lastModified = Instant.parse("2026-11-27T12:00:00Z"),
+        )
+        assertEquals("Données du 27/11/2026", snapshotDateLabel(info, ZoneOffset.UTC))
     }
 
     @Test fun syncFailedShowsFriendlyMessage() {

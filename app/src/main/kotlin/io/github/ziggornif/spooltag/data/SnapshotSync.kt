@@ -64,7 +64,14 @@ class SnapshotSync(
         val manifest = get("snapshot.json") { JSONObject(it.string()) }
         if (manifest.getInt("schema_version") != SNAPSHOT_SCHEMA_VERSION) return SyncOutcome.Incompatible
         val hash = manifest.getString("data_hash")
-        if (hash == holder.info().dataHash) return SyncOutcome.UpToDate
+        if (manifest.has("last_modified")) {
+            val candidate = SnapshotFreshness(
+                Instant.parse(manifest.getString("last_modified")),
+                hash,
+                Instant.parse(manifest.getString("built_at")),
+            )
+            if (!candidate.isNewerThan(holder.info().freshness)) return SyncOutcome.UpToDate
+        }
 
         val name = manifest.getString("file")
         require(name.matches(Regex("[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*\\.gz"))) { "Invalid snapshot filename" }
@@ -81,14 +88,13 @@ class SnapshotSync(
                     expanded.outputStream().buffered().use { input.copyTo(it) }
                 }
                 currentCoroutineContext().ensureActive()
-                holder.swap(expanded, expectedHash = hash)
+                return if (holder.swap(expanded, expectedHash = hash)) SyncOutcome.Updated else SyncOutcome.UpToDate
             } finally {
                 expanded.delete()
             }
         } finally {
             compressed.delete()
         }
-        return SyncOutcome.Updated
     }
 
     private fun download(name: String, target: File, size: Long, sha256: String) {

@@ -229,7 +229,9 @@ abstract class GenerateMaterialsDb @Inject constructor(
             )
         }
         val metadata = JsonSlurper().parse(manifest) as Map<*, *>
-        assetsDir.file("materials.built_at").get().asFile.writeText(metadata["built_at"] as String)
+        for (key in listOf("built_at", "last_modified", "data_hash")) {
+            assetsDir.file("materials.$key").get().asFile.writeText(metadata[key] as String)
+        }
     }
 }
 

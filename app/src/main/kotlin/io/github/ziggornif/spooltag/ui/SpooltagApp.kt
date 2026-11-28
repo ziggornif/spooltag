@@ -74,7 +74,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                     val lastSpool by lastSpoolStore.spool.collectAsState()
                     val snapshotDate by produceState<Instant?>(null) {
                         value = withContext(Dispatchers.IO) {
-                            runCatching { application.databaseHolder.info().builtAt }.getOrNull()
+                            runCatching { application.databaseHolder.info().lastModified }.getOrNull()
                         }
                     }
                     HomeScreen(lastSpool, snapshotDate, Modifier.consumeWindowInsets(padding)) { nav.navigate(it) }

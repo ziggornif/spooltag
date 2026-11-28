@@ -51,6 +51,7 @@ private fun writePublication(database: Path, manifest: Path, result: SnapshotBui
     val metadata = linkedMapOf(
         "schema_version" to SNAPSHOT_SCHEMA_VERSION,
         "data_hash" to result.dataHash,
+        "last_modified" to result.lastModified,
         "built_at" to result.builtAt.toString(),
         "sha256" to HexFormat.of().formatHex(digest.digest()),
         "size" to size,

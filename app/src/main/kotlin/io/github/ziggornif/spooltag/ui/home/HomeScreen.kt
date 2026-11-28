@@ -114,7 +114,7 @@ internal fun HomeScreen(
             snapshotDate?.let {
                 val date = DateTimeFormatter.ofPattern("dd/MM/uuuu").withZone(ZoneId.systemDefault()).format(it)
                 Text(
-                    "Base de matériaux du $date",
+                    "Données du $date",
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,

@@ -13,7 +13,7 @@ abstract class SnapshotFixture {
 
     @Before fun setUpFixture() {
         context = RuntimeEnvironment.getApplication()
-        holder = DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream)
+        holder = DatabaseHolder(context, ::fixtureFreshness, ::fixtureStream)
         repository = MaterialRepository(holder)
     }
 
@@ -21,9 +21,15 @@ abstract class SnapshotFixture {
         holder.close()
     }
 
-    protected fun fixtureBuiltAt(): Instant =
-        checkNotNull(javaClass.getResourceAsStream("/materials.built_at")).bufferedReader()
-            .use { Instant.parse(it.readText().trim()) }
+    internal fun fixtureFreshness() = SnapshotFreshness(
+        Instant.parse(fixtureMetadata("last_modified")),
+        fixtureMetadata("data_hash"),
+        Instant.parse(fixtureMetadata("built_at")),
+    )
+
+    private fun fixtureMetadata(key: String): String =
+        checkNotNull(javaClass.getResourceAsStream("/materials.$key")).bufferedReader()
+            .use { it.readText().trim() }
 
     protected fun fixtureStream() = checkNotNull(javaClass.getResourceAsStream("/materials.db"))
 

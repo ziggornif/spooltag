@@ -46,14 +46,15 @@ class SnapshotSyncTest : SnapshotFixture() {
         enqueueDownload(bytes)
         assertEquals(SyncOutcome.Updated, runSync())
         assertEquals("new-hash", holder.info().dataHash)
-        DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream).use { assertEquals("new-hash", it.info().dataHash) }
+        DatabaseHolder(context, ::fixtureFreshness, ::fixtureStream).use { assertEquals("new-hash", it.info().dataHash) }
         assertSearchWorks()
     }
 
     @Test fun syncSwapWorksTwiceInARow() {
-        for (hash in listOf("first-hash", "second-hash")) {
-            val bytes = newSnapshot(hash = hash)
-            enqueueManifest(bytes, hash = hash)
+        for ((index, hash) in listOf("first-hash", "second-hash").withIndex()) {
+            val lastModified = old.lastModified.plusSeconds(index + 1L)
+            val bytes = newSnapshot(hash = hash, lastModified = lastModified)
+            enqueueManifest(bytes, hash = hash, lastModified = lastModified)
             enqueueDownload(bytes)
             assertEquals(SyncOutcome.Updated, runSync())
             assertEquals(hash, holder.info().dataHash)
@@ -63,7 +64,7 @@ class SnapshotSyncTest : SnapshotFixture() {
 
     @Test fun syncMoveFailureKeepsOldSnapshot() {
         holder.close()
-        holder = DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream) { source, target, options ->
+        holder = DatabaseHolder(context, ::fixtureFreshness, ::fixtureStream) { source, target, options ->
             if (source.fileName.toString().startsWith("incoming-")) {
                 throw AccessDeniedException(target.toString())
             }
@@ -79,10 +80,40 @@ class SnapshotSyncTest : SnapshotFixture() {
     }
 
     @Test fun syncUpToDate() {
-        enqueueManifest(hash = old.dataHash)
+        enqueueManifest(hash = old.dataHash, lastModified = old.lastModified)
         assertEquals(SyncOutcome.UpToDate, runSync())
         assertEquals(1, server.requestCount)
         assertEquals(old, holder.info())
+    }
+
+    @Test fun syncSkipsDownloadWhenRemoteDataNotNewer() {
+        enqueueManifest(lastModified = old.lastModified.minusSeconds(1))
+        enqueueManifest(lastModified = old.lastModified, builtAt = old.builtAt)
+        repeat(2) { assertEquals(SyncOutcome.UpToDate, runSync()) }
+        assertEquals(2, server.requestCount)
+        assertOldSnapshot()
+    }
+
+    @Test fun syncRejectsOlderDownloadedSnapshot() {
+        val bytes = newSnapshot(lastModified = old.lastModified.minusSeconds(1))
+        for (manifestDate in listOf(null, old.lastModified.plusSeconds(1))) {
+            enqueueManifest(bytes, lastModified = manifestDate)
+            enqueueDownload(bytes)
+            assertEquals(SyncOutcome.UpToDate, runSync())
+            assertOldSnapshot()
+        }
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test fun syncAcceptsSameDataRebuiltLater() {
+        val builtAt = old.builtAt.plusSeconds(1)
+        val bytes = newSnapshot(lastModified = old.lastModified, builtAt = builtAt)
+        enqueueManifest(bytes, lastModified = old.lastModified, builtAt = builtAt)
+        enqueueDownload(bytes)
+        assertEquals(SyncOutcome.Updated, runSync())
+        assertEquals(old.lastModified, holder.info().lastModified)
+        assertEquals(builtAt, holder.info().builtAt)
+        assertEquals("new-hash", holder.info().dataHash)
     }
 
     @Test fun syncBadSha256KeepsOld() {
@@ -146,10 +177,13 @@ class SnapshotSyncTest : SnapshotFixture() {
         schema: Int = 1,
         hash: String = "new-hash",
         sha: String = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString(),
+        lastModified: Instant? = old.lastModified.plusSeconds(1),
+        builtAt: Instant = Instant.parse("2099-01-01T00:00:00Z"),
     ) {
         val body = JSONObject().put("schema_version", schema).put("data_hash", hash)
-            .put("built_at", "2099-01-01T00:00:00Z").put("sha256", sha)
+            .put("built_at", builtAt.toString()).put("sha256", sha)
             .put("size", bytes.size).put("file", "materials.db.gz")
+        lastModified?.let { body.put("last_modified", it.toString()) }
         server.enqueue(MockResponse(body = body.toString()))
     }
 
@@ -157,14 +191,20 @@ class SnapshotSyncTest : SnapshotFixture() {
         server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
     }
 
-    private fun newSnapshot(sqliteVersion: Int = 1, hash: String = "new-hash"): ByteArray {
+    private fun newSnapshot(
+        sqliteVersion: Int = 1,
+        hash: String = "new-hash",
+        lastModified: Instant = old.lastModified.plusSeconds(1),
+        builtAt: Instant = Instant.parse("2099-01-01T00:00:00Z"),
+    ): ByteArray {
         val file = File.createTempFile("fixture-", ".db", context.cacheDir)
         try {
             fixtureStream().use { input -> file.outputStream().use { input.copyTo(it) } }
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
                 db.version = sqliteVersion
                 db.execSQL("UPDATE meta SET value = ? WHERE key = 'data_hash'", arrayOf(hash))
-                db.execSQL("UPDATE meta SET value = '2099-01-01T00:00:00Z' WHERE key = 'built_at'")
+                db.execSQL("UPDATE meta SET value = ? WHERE key = 'built_at'", arrayOf(builtAt.toString()))
+                db.execSQL("UPDATE meta SET value = ? WHERE key = 'last_modified'", arrayOf(lastModified.toString()))
             }
             return ByteArrayOutputStream().also { bytes ->
                 GZIPOutputStream(bytes).use { gzip -> file.inputStream().use { it.copyTo(gzip) } }

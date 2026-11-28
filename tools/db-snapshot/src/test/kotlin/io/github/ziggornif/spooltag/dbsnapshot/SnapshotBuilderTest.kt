@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
 
@@ -72,6 +73,23 @@ class SnapshotBuilderTest {
     @Test
     fun userVersionIs1() {
         assertEquals("1", query("PRAGMA user_version").single())
+    }
+
+    @Test
+    fun snapshotManifestIncludesLastModified() {
+        val fixture = Path.of(javaClass.getResource("/mini-db")!!.toURI())
+        val manifest = tempDir.resolve("snapshot.json")
+        main(arrayOf(
+            "--db", fixture.toString(),
+            "--spec", System.getProperty("spec.dir"),
+            "--out", database.toString(),
+            "--manifest-out", manifest.toString(),
+        ))
+        val metadata = Files.newBufferedReader(manifest).use { JsonParser.parseReader(it).asJsonObject }
+        val expected = "2026-11-19T11:06:11Z"
+        assertEquals(expected, metadata["last_modified"].asString)
+        assertEquals(expected, query("SELECT value FROM meta WHERE key = 'last_modified'").single())
+        assertEquals(1, metadata["schema_version"].asInt)
     }
 
     private fun fields(table: String, slug: String) =

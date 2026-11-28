@@ -19,9 +19,24 @@ import java.time.format.DateTimeParseException
 
 internal const val SNAPSHOT_SCHEMA_VERSION = 1
 private const val DATABASE_NAME = "materials.db"
-private const val BUILT_AT_ASSET = "materials.built_at"
 
-data class SnapshotInfo(val builtAt: Instant, val dataHash: String, val materialCount: Int)
+data class SnapshotInfo(
+    val builtAt: Instant,
+    val dataHash: String,
+    val materialCount: Int,
+    val lastModified: Instant,
+) {
+    internal val freshness get() = SnapshotFreshness(lastModified, dataHash, builtAt)
+}
+
+internal data class SnapshotFreshness(val lastModified: Instant, val dataHash: String, val builtAt: Instant) {
+    fun isNewerThan(installed: SnapshotFreshness): Boolean =
+        lastModified > installed.lastModified ||
+            (lastModified == installed.lastModified && dataHash != installed.dataHash && builtAt > installed.builtAt)
+}
+
+private fun Context.bundledMetadata(key: String): String =
+    applicationContext.assets.open("materials.$key").bufferedReader().use { it.readText().trim() }
 
 internal fun interface SnapshotMover {
     fun move(source: Path, target: Path, vararg options: CopyOption)
@@ -29,21 +44,23 @@ internal fun interface SnapshotMover {
 
 class DatabaseHolder internal constructor(
     context: Context,
-    private val bundledBuiltAt: () -> Instant,
+    private val bundledFreshness: () -> SnapshotFreshness,
     private val openAsset: () -> InputStream,
     private val mover: SnapshotMover,
 ) : Closeable {
-    internal constructor(context: Context, bundledBuiltAt: () -> Instant, openAsset: () -> InputStream) :
-        this(context, bundledBuiltAt, openAsset, SnapshotMover { source, target, options ->
+    internal constructor(context: Context, bundledFreshness: () -> SnapshotFreshness, openAsset: () -> InputStream) :
+        this(context, bundledFreshness, openAsset, SnapshotMover { source, target, options ->
             Files.move(source, target, *options)
         })
 
     constructor(context: Context) : this(
         context,
         {
-            context.applicationContext.assets.open(BUILT_AT_ASSET).bufferedReader().use {
-                Instant.parse(it.readText().trim())
-            }
+            SnapshotFreshness(
+                Instant.parse(context.bundledMetadata("last_modified")),
+                context.bundledMetadata("data_hash"),
+                Instant.parse(context.bundledMetadata("built_at")),
+            )
         },
         { context.applicationContext.assets.open(DATABASE_NAME) },
     )
@@ -62,17 +79,22 @@ class DatabaseHolder internal constructor(
 
     fun info(): SnapshotInfo = read { it.snapshotInfo() }
 
-    fun swap(newFile: File) = swap(newFile, expectedHash = null)
+    fun swap(newFile: File) {
+        swap(newFile, expectedHash = null)
+    }
 
     @Synchronized
-    internal fun swap(newFile: File, expectedHash: String?) {
+    internal fun swap(newFile: File, expectedHash: String?): Boolean {
+        val current = info().freshness
         // Keep the staged file on the same filesystem for the atomic move.
         val staged = File.createTempFile("incoming-", ".db", context.filesDir)
         try {
             newFile.copyTo(staged, overwrite = true)
             val info = open(staged).use { it.snapshotInfo() }
             require(expectedHash == null || expectedHash == info.dataHash) { "Snapshot data hash mismatch" }
+            if (!info.freshness.isNewerThan(current)) return false
             replace(staged)
+            return true
         } finally {
             staged.delete()
         }
@@ -81,7 +103,15 @@ class DatabaseHolder internal constructor(
     private fun installAssetIfNeeded(): SQLiteDatabase {
         database = openExisting(installed) ?: openExisting(backup)
         try {
-            database?.let { if (it.snapshotInfo().builtAt >= bundledBuiltAt()) return it }
+            database?.let {
+                val bundled = try {
+                    bundledFreshness()
+                } catch (failure: IOException) {
+                    Log.w("DatabaseHolder", "Cannot read bundled snapshot metadata", failure)
+                    return it
+                }
+                if (!bundled.isNewerThan(it.snapshotInfo().freshness)) return it
+            }
             val staged = copyBundledAsset(context.filesDir)
             try {
                 replace(staged)
@@ -204,19 +234,19 @@ private class InvalidSnapshotException(message: String, cause: Throwable? = null
 private fun SQLiteDatabase.snapshotInfo(): SnapshotInfo {
     val schema = version
     if (schema != SNAPSHOT_SCHEMA_VERSION) throw InvalidSnapshotException("Unsupported SQLite schema version $schema")
-    val metadata = rawQuery("SELECT key, value FROM meta WHERE key IN ('built_at', 'data_hash')", null).use {
+    val metadata = rawQuery("SELECT key, value FROM meta WHERE key IN ('built_at', 'data_hash', 'last_modified')", null).use {
         buildMap { while (it.moveToNext()) put(it.getString(0), it.getString(1)) }
     }
     val count = rawQuery("SELECT COUNT(*) FROM material", null).use {
         check(it.moveToFirst())
         it.getInt(0)
     }
-    val builtAt = try {
-        Instant.parse(metadata["built_at"] ?: throw InvalidSnapshotException("Missing snapshot built_at"))
+    fun date(key: String): Instant = try {
+        Instant.parse(metadata[key] ?: throw InvalidSnapshotException("Missing snapshot $key"))
     } catch (failure: DateTimeParseException) {
-        throw InvalidSnapshotException("Invalid snapshot built_at", failure)
+        throw InvalidSnapshotException("Invalid snapshot $key", failure)
     }
     val hash = metadata["data_hash"]?.takeIf { it.isNotBlank() }
         ?: throw InvalidSnapshotException("Missing snapshot data_hash")
-    return SnapshotInfo(builtAt, hash, count)
+    return SnapshotInfo(date("built_at"), hash, count, date("last_modified"))
 }

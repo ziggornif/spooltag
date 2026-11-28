@@ -44,8 +44,10 @@ jobs:
               gh release download db-snapshot --pattern snapshot.json --output published.json
               new_hash=$(jq -er .data_hash snapshot.json)
               published_hash=$(jq -er .data_hash published.json)
-              if [[ "$new_hash" == "$published_hash" ]]; then
-                echo "Database hash is unchanged."
+              new_date=$(jq -er .last_modified snapshot.json)
+              published_date=$(jq -r '.last_modified // ""' published.json)
+              if [[ "$new_hash" == "$published_hash" && "$new_date" == "$published_date" ]]; then
+                echo "Database hash and last modified date are unchanged."
                 exit 0
               fi
             fi

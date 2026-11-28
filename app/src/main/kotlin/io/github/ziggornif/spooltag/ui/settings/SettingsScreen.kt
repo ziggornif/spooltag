@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.BuildConfig
 import io.github.ziggornif.spooltag.R
+import io.github.ziggornif.spooltag.data.SnapshotInfo
 import io.github.ziggornif.spooltag.data.SyncOutcome
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -48,11 +49,8 @@ internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
         val secondary = MaterialTheme.colorScheme.onSurfaceVariant
         SettingsCard {
             val info = state.info
-            val date = info?.let {
-                DateTimeFormatter.ofPattern("dd/MM/uuuu").withZone(ZoneId.systemDefault()).format(it.builtAt)
-            }
             Text(
-                date?.let { "Base de matériaux du $it" } ?: "Base de matériaux",
+                info?.let { snapshotDateLabel(it) } ?: "Base de matériaux",
                 style = MaterialTheme.typography.titleMedium,
             )
             if (info != null) Text("${formatNumber(info.materialCount)} matériaux", color = secondary)
@@ -107,6 +105,11 @@ internal fun syncStatus(outcome: SyncOutcome?): SyncStatus = when (outcome) {
         "Base en ligne indisponible pour le moment. La base embarquée reste utilisée.",
         outcome.reason.takeIf { it.isNotBlank() }?.let { "Détail : $it" },
     )
+}
+
+internal fun snapshotDateLabel(info: SnapshotInfo, zone: ZoneId = ZoneId.systemDefault()): String {
+    val date = DateTimeFormatter.ofPattern("dd/MM/uuuu").withZone(zone).format(info.lastModified)
+    return "Données du $date"
 }
 
 internal fun lastAttemptLabel(

@@ -28,6 +28,7 @@ object SnapshotBuilder {
     data class Result(
         val dataHash: String,
         val builtAt: Instant,
+        val lastModified: String,
         val brands: Int,
         val materials: Int,
         val packages: Int,
@@ -40,9 +41,10 @@ object SnapshotBuilder {
         val spec = specDir.resolve("data")
         val manifest = readRow(database.resolve("manifest.yaml"))
         val dataHash = manifest.getValue("data_hash").toString()
+        val lastModified = manifest.getValue("last_modified").toString()
         val metadata = mapOf(
             "data_hash" to dataHash,
-            "last_modified" to manifest.getValue("last_modified").toString(),
+            "last_modified" to lastModified,
             "built_at" to builtAt.toString(),
             "spec_commit" to gitCommit(specDir),
             "db_commit" to gitCommit(dbDir),
@@ -97,7 +99,10 @@ object SnapshotBuilder {
         } finally {
             Files.deleteIfExists(temporaryDb)
         }
-        return Result(dataHash, builtAt, brands.size + 1, materials.size + genericTypes.size, packages.size, genericTypes.size)
+        return Result(
+            dataHash, builtAt, lastModified, brands.size + 1,
+            materials.size + genericTypes.size, packages.size, genericTypes.size,
+        )
     }
 
     private fun materialValues(row: Row, mainFields: Set<String>): List<Any?> {

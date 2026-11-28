@@ -28,7 +28,7 @@ class MaterialRepositoryTest : SnapshotFixture() {
     @Test fun bundledAssetNotCopiedOnSecondStart() {
         var assetOpens = 0
         repeat(2) {
-            DatabaseHolder(context, ::fixtureBuiltAt) {
+            DatabaseHolder(context, ::fixtureFreshness) {
                 assetOpens++
                 fixtureStream()
             }.use { database ->
