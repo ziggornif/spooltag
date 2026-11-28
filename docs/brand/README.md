@@ -10,6 +10,9 @@ It is SpoolTag's own mark and does not reuse the OpenPrintTag logo; say "compati
 | `logo-mark.svg` | Light backgrounds |
 | `logo-mark-dark.svg` | Dark backgrounds, app icon |
 | `logo-mark-mono.svg` | Single colour (Android themed icon, print) |
+| `logo-mark-512.png`, `logo-mark-dark-512.png` | Same marks as PNG (512×512, transparent) for sites that refuse SVG |
+| `app-icon.svg`, `app-icon-512.png` | Square app icon on ink background (store listings, avatars) |
+| `social-preview.png` | GitHub social preview (1280×640) |
 
 Colours: ink `#15171C`, paper `#F5F4F0`, accent `#11A89A`.
 Wordmark: "SpoolTag" in Space Grotesk SemiBold, letter-spacing -0.02em.
