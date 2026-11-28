@@ -46,40 +46,24 @@ Push a tag matching `v*`, for example `v1.0.0`. The release workflow runs `./gra
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/home-lastspool-dark.png" width="200" alt="Home screen with the last scanned spool"></td>
-    <td><img src="docs/screenshots/library-dark.png" width="200" alt="Material library search for Prusament PETG"></td>
-    <td><img src="docs/screenshots/review-dark.png" width="200" alt="Review screen before writing a tag"></td>
-    <td><img src="docs/screenshots/editor-dark.png" width="200" alt="Temperature editor with an inline min/max error"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/home-lastspool-dark.png" width="240" alt="Home screen with the last scanned spool"><br>Home</td>
+    <td align="center" width="33%"><img src="docs/screenshots/library-dark.png" width="240" alt="Material library search for Prusament PETG"><br>Material library</td>
+    <td align="center" width="33%"><img src="docs/screenshots/package-dark.png" width="240" alt="Package choice showing empty spool weights"><br>Package choice</td>
   </tr>
   <tr>
-    <td align="center">Home</td>
-    <td align="center">Material library</td>
-    <td align="center">Review before writing</td>
-    <td align="center">Section editor with inline checks</td>
+    <td align="center" width="33%"><img src="docs/screenshots/review-dark.png" width="240" alt="Review screen before writing a tag"><br>Review before writing</td>
+    <td align="center" width="33%"><img src="docs/screenshots/editor-dark.png" width="240" alt="Temperature editor with an inline min/max error"><br>Inline checks</td>
+    <td align="center" width="33%"><img src="docs/screenshots/scan-dark.png" width="240" alt="Scan screen waiting for a tag"><br>Scan</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/scan-dark.png" width="200" alt="Scan screen waiting for a tag"></td>
-    <td><img src="docs/screenshots/tag-dark.png" width="200" alt="Scanned spool with remaining weight"></td>
-    <td><img src="docs/screenshots/weight-dark.png" width="200" alt="Weight update by weighing the spool"></td>
-    <td><img src="docs/screenshots/write-dark.png" width="200" alt="Verified write with block progress"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/write-dark.png" width="240" alt="Verified write with block progress"><br>Verified write</td>
+    <td align="center" width="33%"><img src="docs/screenshots/tag-dark.png" width="240" alt="Scanned spool with remaining weight"><br>Scanned spool</td>
+    <td align="center" width="33%"><img src="docs/screenshots/weight-dark.png" width="240" alt="Weight update by weighing the spool"><br>Weigh the spool</td>
   </tr>
   <tr>
-    <td align="center">Scan</td>
-    <td align="center">Scanned spool</td>
-    <td align="center">Weigh the spool</td>
-    <td align="center">Verified write</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/home-lastspool-light.png" width="200" alt="Home screen, light theme"></td>
-    <td><img src="docs/screenshots/review-light.png" width="200" alt="Review screen, light theme"></td>
-    <td><img src="docs/screenshots/tag-light.png" width="200" alt="Scanned spool, light theme"></td>
-    <td><img src="docs/screenshots/package-dark.png" width="200" alt="Package choice showing empty spool weights"></td>
-  </tr>
-  <tr>
-    <td align="center">Home (light)</td>
-    <td align="center">Review (light)</td>
-    <td align="center">Scanned spool (light)</td>
-    <td align="center">Package choice</td>
+    <td align="center" width="33%"><img src="docs/screenshots/home-lastspool-light.png" width="240" alt="Home screen, light theme"><br>Home (light)</td>
+    <td align="center" width="33%"><img src="docs/screenshots/review-light.png" width="240" alt="Review screen, light theme"><br>Review (light)</td>
+    <td align="center" width="33%"><img src="docs/screenshots/tag-light.png" width="240" alt="Scanned spool, light theme"><br>Scanned spool (light)</td>
   </tr>
 </table>
 
