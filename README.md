@@ -54,6 +54,8 @@ Push a version tag, for example `v1.0.0`. The release workflow runs `assembleRel
 
 For Google Play, enroll in Play App Signing and register the existing release keystore's certificate as the upload certificate. Keep the existing keystore to sign bundles for upload and APKs for GitHub. Google holds the app signing key and uses it to sign the APKs delivered by Play. With separate keys, Android requires an uninstall before switching between a GitHub APK and a Play install. [Play App Signing setup](https://support.google.com/googleplay/android-developer/answer/9842756)
 
+The workflow passes the full `vX.Y.Z` tag as `-PreleaseVersion`. Gradle sets `versionName` to `X.Y.Z` and `versionCode` to `X × 1,000,000 + Y × 1,000 + Z`. Minor and patch versions must be below 1,000, and the code must fit Google Play's range of 1 to 2,100,000,000. Without the property, local builds use `0.1.0-dev` and code `1`.
+
 ## Screenshots
 
 ### Write a new spool

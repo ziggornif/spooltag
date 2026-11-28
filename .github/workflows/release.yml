@@ -45,7 +45,7 @@ jobs:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew :app:verifyReleaseHasNoFakeTags :app:bundleRelease :app:assembleRelease
+        run: ./gradlew :app:verifyReleaseHasNoFakeTags :app:bundleRelease :app:assembleRelease "-PreleaseVersion=$GITHUB_REF_NAME"
       - name: Publish APK and app bundle
         env:
           GH_REPO: ${{ github.repository }}

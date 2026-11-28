@@ -14,6 +14,19 @@ val releaseKeystore = providers.environmentVariable("SIGNING_KEYSTORE_PATH").orN
 val releaseStorePassword = providers.environmentVariable("SIGNING_KEYSTORE_PASSWORD").orNull
 val releaseKeyAlias = providers.environmentVariable("SIGNING_KEY_ALIAS").orNull
 val releaseKeyPassword = providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull
+val releaseTag = providers.gradleProperty("releaseVersion").orNull
+
+fun versionCodeFromSemver(tag: String): Int {
+    val invalidTag = "Invalid release tag '$tag'. Expected vX.Y.Z with Y and Z below 1000 " +
+        "and a Google Play versionCode between 1 and 2100000000."
+    val match = Regex("""v(0|[1-9][0-9]*)\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})""")
+        .matchEntire(tag) ?: throw GradleException(invalidTag)
+    val (major, minor, patch) = match.destructured
+    val majorNumber = major.toIntOrNull() ?: throw GradleException(invalidTag)
+    val code = majorNumber * 1_000_000L + minor.toInt() * 1_000 + patch.toInt()
+    if (code !in 1..2_100_000_000L) throw GradleException(invalidTag)
+    return code.toInt()
+}
 
 android {
     namespace = "io.github.ziggornif.spooltag"
@@ -28,8 +41,8 @@ android {
         applicationId = "io.github.ziggornif.spooltag"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = releaseTag?.let(::versionCodeFromSemver) ?: 1
+        versionName = releaseTag?.removePrefix("v") ?: "0.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
             "String",
@@ -134,7 +147,26 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
         apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
     }
 }
-tasks.named("check") { dependsOn(verifyReleaseHasNoFakeTags) }
+val verifyReleaseVersion = tasks.register("verifyReleaseVersion") {
+    doLast {
+        check(versionCodeFromSemver("v1.2.3") == 1_002_003)
+        check(versionCodeFromSemver("v0.999.999") == 999_999)
+        check(versionCodeFromSemver("v1.0.0") == 1_000_000)
+        check(versionCodeFromSemver("v2100.0.0") == 2_100_000_000)
+
+        val invalidTags = listOf(
+            "1.2.3", "v1.2", "v1.2.3-rc.1", "v1.2.3+build", "v01.2.3",
+            "v1.1000.0", "v1.0.1000", "v0.0.0", "v2100.0.1", "v9999999999.0.0",
+        )
+        invalidTags.forEach { tag ->
+            val failure = runCatching { versionCodeFromSemver(tag) }.exceptionOrNull()
+            check(failure is GradleException && failure.message.orEmpty().contains("Invalid release tag '$tag'")) {
+                "Expected versionCodeFromSemver to reject '$tag' with a clear error"
+            }
+        }
+    }
+}
+tasks.named("check") { dependsOn(verifyReleaseHasNoFakeTags, verifyReleaseVersion) }
 
 dependencies {
     implementation(project(":opt-core"))
