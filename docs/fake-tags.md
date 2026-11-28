@@ -33,3 +33,15 @@ adb shell am broadcast -a io.github.ziggornif.spooltag.debug.FAKE_TAG --ez nfc t
 Fake NFC is debug-only. Both the manifest receiver and the running debug app's receiver require Android's `android.permission.DUMP`, which the adb shell holds. Runtime registration lets the running debug app receive the action-only command. [Android broadcast limitations](https://developer.android.com/about/versions/oreo/background#broadcasts)
 
 Release builds accept hardware discoveries only. The Gradle `check` task runs `:app:verifyReleaseHasNoFakeTags` against the merged release manifest and APK.
+
+## Run the end-to-end tests
+
+Start an Android emulator dedicated to testing and run:
+
+```sh
+./gradlew :app:connectedDebugAndroidTest
+```
+
+Gradle can uninstall the debug app and remove its local data after the run.
+
+The six Compose tests use the debug app, enable simulated NFC availability and reset their fixtures before injecting tags in-process. The nightly **NFC end-to-end tests** workflow can also be run manually from GitHub Actions. It uploads the instrumentation reports if the run fails.

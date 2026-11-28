@@ -30,6 +30,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
             "String",
             "SNAPSHOT_BASE_URL",
@@ -64,7 +65,7 @@ android {
     sourceSets {
         named("debug") { assets.directories.add("src/fakes/fixtures") }
         named("test") { resources.directories.add("src/fakes/fixtures") }
-        listOf("debug", "test", "androidTest").forEach { sourceSet ->
+        listOf("debug", "test").forEach { sourceSet ->
             named(sourceSet) { kotlin.directories.add("src/fakes/kotlin") }
         }
     }
@@ -135,6 +136,9 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
