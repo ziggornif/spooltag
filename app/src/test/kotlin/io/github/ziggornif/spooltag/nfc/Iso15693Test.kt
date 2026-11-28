@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.nfc
 
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test

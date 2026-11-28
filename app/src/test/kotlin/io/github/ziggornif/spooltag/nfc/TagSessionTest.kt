@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.nfc
 
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import io.github.ziggornif.spooltag.opt.container.OptRecord
 import io.github.ziggornif.spooltag.opt.container.TagImage
 import io.github.ziggornif.spooltag.opt.section.RawEntry

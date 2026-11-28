@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.nfc.TagSession
 import io.github.ziggornif.spooltag.nfc.UnsupportedTag
-import io.github.ziggornif.spooltag.nfc.toTransportOrNull
 import io.github.ziggornif.spooltag.opt.section.DecodedSection
 import io.github.ziggornif.spooltag.opt.spec.FieldSet
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -61,7 +60,7 @@ internal fun RawReadScreen(
                 try {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
-                            val transport = tag.toTransportOrNull() ?: throw UnsupportedTag(tag.techList.toList())
+                            val transport = tag.open() ?: throw UnsupportedTag(tag.techs)
                             transport.use {
                                 val config = SpecConfig.bundled()
                                 formatDump(TagSession(it, config).readForDiagnostics(), config)

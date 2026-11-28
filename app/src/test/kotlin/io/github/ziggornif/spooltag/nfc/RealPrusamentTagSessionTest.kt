@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.nfc
 
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
@@ -11,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RealPrusamentTagSessionTest {
-    private val image = checkNotNull(javaClass.getResourceAsStream("/real-tags/prusament-petg-prusa-orange.bin"))
+    private val image = checkNotNull(javaClass.getResourceAsStream("/fake-tags/prusament-petg-prusa-orange.bin"))
         .use { it.readBytes() }
     private val uidMsbFirst = "e00401086625da8e".hexToByteArray()
     private val tag = FakeSlix2Tag(image.copyOf(), uidLsbFirst = uidMsbFirst.reversedArray())

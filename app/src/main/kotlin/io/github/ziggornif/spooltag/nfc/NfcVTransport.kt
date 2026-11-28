@@ -3,12 +3,11 @@ package io.github.ziggornif.spooltag.nfc
 import android.nfc.Tag
 import android.nfc.TagLostException
 import android.nfc.tech.NfcV
-import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-class NfcVTransport(tag: Tag) : TagTransport, Closeable {
+class NfcVTransport(tag: Tag) : TagTransport {
     private val nfc = NfcV.get(tag) ?: throw UnsupportedTag(tag.techList.toList())
     override val uidLsbFirst: ByteArray = tag.id.copyOf()
 

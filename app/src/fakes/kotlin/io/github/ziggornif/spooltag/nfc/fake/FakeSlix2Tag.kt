@@ -1,4 +1,7 @@
-package io.github.ziggornif.spooltag.nfc
+package io.github.ziggornif.spooltag.nfc.fake
+
+import io.github.ziggornif.spooltag.nfc.TagConnectionLost
+import io.github.ziggornif.spooltag.nfc.TagTransport
 
 class FakeSlix2Tag(
     val memory: ByteArray = ByteArray(320),
@@ -6,15 +9,24 @@ class FakeSlix2Tag(
     private val protectedBoundary: Int = 0,
     private val password: ByteArray = byteArrayOf(1, 2, 3, 4),
     override val uidLsbFirst: ByteArray = byteArrayOf(0xbc.toByte(), 0x6f, 0x2f, 0x66, 0x08, 1, 4, 0xe0.toByte()),
+    private var loseOnceAfterChangedWrites: Int? = null,
 ) : TagTransport {
     val writes = mutableListOf<Int>()
     var loseAfterWrites: Int? = null
     var rejectMultiRead = false
     var corruptAfterWrites: Int? = null
     private var unlocked = false
+    private var changedWrites = 0
+    private var disconnected = false
     private val random = byteArrayOf(0x12, 0x34)
 
+    override fun close() {
+        unlocked = false
+        disconnected = false
+    }
+
     override fun transceive(cmd: ByteArray): ByteArray {
+        if (disconnected) throw TagConnectionLost()
         if (loseAfterWrites?.let { writes.size >= it } == true) {
             unlocked = false
             throw TagConnectionLost()
@@ -43,6 +55,15 @@ class FakeSlix2Tag(
                 writes += first
                 if (first in lockedBlocks || first < protectedBoundary && !unlocked) byteArrayOf(1, 0x12)
                 else {
+                    val offset = first * 4
+                    if (!memory.copyOfRange(offset, offset + 4).contentEquals(params.copyOfRange(1, params.size))) {
+                        changedWrites++
+                        if (changedWrites == loseOnceAfterChangedWrites) {
+                            loseOnceAfterChangedWrites = null
+                            disconnected = true
+                            unlocked = false
+                        }
+                    }
                     params.copyInto(memory, first * 4, 1)
                     if (writes.size == corruptAfterWrites) {
                         memory[first * 4] = (memory[first * 4].toInt() xor 1).toByte()

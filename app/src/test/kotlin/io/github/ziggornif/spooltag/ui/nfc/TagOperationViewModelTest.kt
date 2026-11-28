@@ -1,6 +1,6 @@
 package io.github.ziggornif.spooltag.ui.nfc
 
-import io.github.ziggornif.spooltag.nfc.FakeSlix2Tag
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import io.github.ziggornif.spooltag.nfc.TagSession
 import io.github.ziggornif.spooltag.nfc.TagNotReusable
 import io.github.ziggornif.spooltag.nfc.WrongPassword

@@ -1,6 +1,8 @@
+import com.android.build.api.artifact.SingleArtifact
 import groovy.json.JsonSlurper
 import org.gradle.api.attributes.Usage
 import org.gradle.process.ExecOperations
+import java.util.zip.ZipFile
 import javax.inject.Inject
 
 plugins {
@@ -59,11 +61,64 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    sourceSets {
+        named("debug") { assets.directories.add("src/fakes/fixtures") }
+        named("test") { resources.directories.add("src/fakes/fixtures") }
+        listOf("debug", "test", "androidTest").forEach { sourceSet ->
+            named(sourceSet) { kotlin.directories.add("src/fakes/kotlin") }
+        }
+    }
 }
 
 kotlin {
     jvmToolchain(17)
 }
+
+abstract class VerifyReleaseHasNoFakeTags : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val apkDirectory: DirectoryProperty
+
+    @TaskAction
+    fun verify() {
+        val markers = listOf("FakeTagReceiver", "io.github.ziggornif.spooltag.nfc.fake", "io/github/ziggornif/spooltag/nfc/fake/")
+        fun checkMarkers(content: String, location: String) {
+            markers.firstOrNull { it in content }?.let { error("Found $it in $location") }
+        }
+
+        checkMarkers(manifest.get().asFile.readText(), "merged release manifest")
+        val apks = apkDirectory.get().asFile.walkTopDown().filter { it.extension == "apk" }.toList()
+        check(apks.isNotEmpty()) { "No release APK to verify" }
+        for (apk in apks) {
+            ZipFile(apk).use { archive ->
+                val entries = archive.entries().asSequence().toList()
+                check(entries.none { it.name.startsWith("assets/fake-tags/") }) {
+                    "Found fake-tags assets in ${apk.name}"
+                }
+                val dex = entries.filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
+                check(dex.isNotEmpty()) { "No dex files in ${apk.name}" }
+                for (entry in dex) {
+                    val contents = archive.getInputStream(entry).use { it.readBytes().toString(Charsets.ISO_8859_1) }
+                    checkMarkers(contents, "${apk.name}/${entry.name}")
+                }
+            }
+            logger.lifecycle("Verified ${apk.name} and merged manifest contain no fake NFC tags")
+        }
+    }
+}
+
+val verifyReleaseHasNoFakeTags = tasks.register<VerifyReleaseHasNoFakeTags>("verifyReleaseHasNoFakeTags")
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    verifyReleaseHasNoFakeTags.configure {
+        manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
+    }
+}
+tasks.named("check") { dependsOn(verifyReleaseHasNoFakeTags) }
 
 dependencies {
     implementation(project(":opt-core"))

@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.ziggornif.spooltag.nfc.FakeSlix2Tag
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import io.github.ziggornif.spooltag.nfc.Protection
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.nfc.TagSession
@@ -87,6 +87,6 @@ class TagDetailsScreenTest {
 
 internal fun realSpoolSession(spec: SpecConfig): TagSession {
     val image = checkNotNull(TagDetailsScreenTest::class.java
-        .getResourceAsStream("/real-tags/prusament-petg-prusa-orange.bin")).use { it.readBytes() }
+        .getResourceAsStream("/fake-tags/prusament-petg-prusa-orange.bin")).use { it.readBytes() }
     return TagSession(FakeSlix2Tag(image), spec)
 }

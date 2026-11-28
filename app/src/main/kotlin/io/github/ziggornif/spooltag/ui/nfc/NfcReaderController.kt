@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.nfc.NfcAdapter
-import android.nfc.Tag
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Row
@@ -24,17 +23,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.ziggornif.spooltag.nfc.DiscoveredTag
+import io.github.ziggornif.spooltag.nfc.TagDiscoveryBus
+import io.github.ziggornif.spooltag.nfc.asDiscoveredTag
 
 internal class NfcDiscoveryRouter<T> {
     var consumer: ((T) -> Unit)? = null
-    fun dispatch(tag: T) { consumer?.invoke(tag) }
+    fun dispatch(tag: T): Boolean {
+        val receiver = consumer ?: return false
+        receiver(tag)
+        return true
+    }
 }
 
 internal enum class NfcAvailability { ENABLED, OFF, UNAVAILABLE }
 
 internal class NfcReaderController(private val activity: ComponentActivity) {
     private val adapter = NfcAdapter.getDefaultAdapter(activity)
-    val router = NfcDiscoveryRouter<Tag>()
+    val router = NfcDiscoveryRouter<DiscoveredTag>()
     var availability by mutableStateOf(readAvailability())
         private set
     private var token: Any? = null
@@ -56,7 +62,7 @@ internal class NfcReaderController(private val activity: ComponentActivity) {
             token = generation
             adapter?.enableReaderMode(activity, { tag ->
                 activity.runOnUiThread {
-                    if (token === generation) router.dispatch(tag)
+                    if (token === generation) router.dispatch(tag.asDiscoveredTag())
                 }
             }, NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
                 NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS, null)
@@ -73,10 +79,18 @@ internal class NfcReaderController(private val activity: ComponentActivity) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = reconcile()
         }
+        var unregisterDiscovery: (() -> Unit)? = null
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> reconcile()
-                Lifecycle.Event.ON_PAUSE -> disable()
+                Lifecycle.Event.ON_RESUME -> {
+                    unregisterDiscovery = TagDiscoveryBus.register(router::dispatch)
+                    reconcile()
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    unregisterDiscovery?.invoke()
+                    unregisterDiscovery = null
+                    disable()
+                }
                 else -> Unit
             }
         }
@@ -84,6 +98,7 @@ internal class NfcReaderController(private val activity: ComponentActivity) {
             ContextCompat.RECEIVER_EXPORTED)
         activity.lifecycle.addObserver(observer)
         return {
+            unregisterDiscovery?.invoke()
             activity.lifecycle.removeObserver(observer)
             activity.unregisterReceiver(receiver)
             disable()
@@ -92,10 +107,10 @@ internal class NfcReaderController(private val activity: ComponentActivity) {
 }
 
 @Composable
-internal fun NfcReaderController.ReceiveTags(active: Boolean, onTag: (Tag) -> Unit) {
+internal fun NfcReaderController.ReceiveTags(active: Boolean, onTag: (DiscoveredTag) -> Unit) {
     val latest by rememberUpdatedState(onTag)
     DisposableEffect(this, active) {
-        val receiver: (Tag) -> Unit = { latest(it) }
+        val receiver: (DiscoveredTag) -> Unit = { latest(it) }
         if (active) router.consumer = receiver
         onDispose {
             if (router.consumer === receiver) router.consumer = null

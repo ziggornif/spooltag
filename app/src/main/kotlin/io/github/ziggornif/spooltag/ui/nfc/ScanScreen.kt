@@ -43,7 +43,6 @@ import io.github.ziggornif.spooltag.nfc.WriteRejected
 import io.github.ziggornif.spooltag.nfc.WriteProgress
 import io.github.ziggornif.spooltag.nfc.WriteProgress.Phase
 import io.github.ziggornif.spooltag.nfc.WrongPassword
-import io.github.ziggornif.spooltag.nfc.toTransportOrNull
 import io.github.ziggornif.spooltag.opt.container.EncodedTooLarge
 import io.github.ziggornif.spooltag.opt.container.NoOptRecord
 import io.github.ziggornif.spooltag.opt.container.UnsupportedTagFormat
@@ -97,8 +96,8 @@ internal fun ScanScreen(
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) {
-                        model.scan(tag.id.reversedArray()) { execute ->
-                            val transport = tag.toTransportOrNull() ?: throw UnsupportedTag(tag.techList.toList())
+                        model.scan(tag.uidMsbFirst) { execute ->
+                            val transport = tag.open() ?: throw UnsupportedTag(tag.techs)
                             try {
                                 execute(transport)
                             } finally {

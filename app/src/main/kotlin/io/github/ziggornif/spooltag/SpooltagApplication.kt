@@ -4,7 +4,7 @@ import android.app.Application
 import io.github.ziggornif.spooltag.data.DatabaseHolder
 import io.github.ziggornif.spooltag.data.SyncWorker
 
-class SpooltagApplication : Application() {
+open class SpooltagApplication : Application() {
     val databaseHolder by lazy { DatabaseHolder(this) }
     val container by lazy { AppContainer(databaseHolder) }
 

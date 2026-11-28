@@ -1,7 +1,7 @@
 package io.github.ziggornif.spooltag.data
 
 import android.app.Application
-import io.github.ziggornif.spooltag.nfc.FakeSlix2Tag
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
@@ -22,7 +22,7 @@ class LastSpoolStoreTest {
     @Test fun successfulReadAndAuxWritePersistTheLatestSpool() {
         val context = RuntimeEnvironment.getApplication()
         val spec = SpecConfig.bundled()
-        val image = checkNotNull(javaClass.getResourceAsStream("/real-tags/prusament-petg-prusa-orange.bin"))
+        val image = checkNotNull(javaClass.getResourceAsStream("/fake-tags/prusament-petg-prusa-orange.bin"))
             .use { it.readBytes() }
         val uid = "e00401086625da8e".hexToByteArray()
         val tag = FakeSlix2Tag(image, uidLsbFirst = uid.reversedArray())

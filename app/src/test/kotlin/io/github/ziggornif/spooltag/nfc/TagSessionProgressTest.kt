@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.nfc
 
+import io.github.ziggornif.spooltag.nfc.fake.FakeSlix2Tag
 import io.github.ziggornif.spooltag.nfc.WriteProgress.Phase
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
