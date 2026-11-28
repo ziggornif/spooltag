@@ -7,8 +7,11 @@ import android.util.Log
 import kotlinx.coroutines.sync.Mutex
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.nio.file.CopyOption
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.time.Instant
@@ -20,11 +23,21 @@ private const val BUILT_AT_ASSET = "materials.built_at"
 
 data class SnapshotInfo(val builtAt: Instant, val dataHash: String, val materialCount: Int)
 
+internal fun interface SnapshotMover {
+    fun move(source: Path, target: Path, vararg options: CopyOption)
+}
+
 class DatabaseHolder internal constructor(
     context: Context,
     private val bundledBuiltAt: () -> Instant,
     private val openAsset: () -> InputStream,
+    private val mover: SnapshotMover,
 ) : Closeable {
+    internal constructor(context: Context, bundledBuiltAt: () -> Instant, openAsset: () -> InputStream) :
+        this(context, bundledBuiltAt, openAsset, SnapshotMover { source, target, options ->
+            Files.move(source, target, *options)
+        })
+
     constructor(context: Context) : this(
         context,
         {
@@ -38,7 +51,9 @@ class DatabaseHolder internal constructor(
     internal val context: Context = context.applicationContext
     internal val syncMutex = Mutex()
     private val installed get() = File(context.filesDir, DATABASE_NAME)
+    private val backup get() = File(context.filesDir, "$DATABASE_NAME.bak")
     private var database: SQLiteDatabase? = null
+    private var fallbackAsset: File? = null
 
     val db: SQLiteDatabase
         @Synchronized get() = database ?: installAssetIfNeeded().also { database = it }
@@ -51,7 +66,7 @@ class DatabaseHolder internal constructor(
 
     @Synchronized
     internal fun swap(newFile: File, expectedHash: String?) {
-        // Stage on the same filesystem so the replacement is one atomic rename.
+        // Keep the staged file on the same filesystem for the atomic move.
         val staged = File.createTempFile("incoming-", ".db", context.filesDir)
         try {
             newFile.copyTo(staged, overwrite = true)
@@ -64,67 +79,120 @@ class DatabaseHolder internal constructor(
     }
 
     private fun installAssetIfNeeded(): SQLiteDatabase {
-        if (installed.isFile) openCurrentIfRecent(bundledBuiltAt())?.let { return it }
+        database = openExisting(installed) ?: openExisting(backup)
+        try {
+            database?.let { if (it.snapshotInfo().builtAt >= bundledBuiltAt()) return it }
+            val staged = copyBundledAsset(context.filesDir)
+            try {
+                replace(staged)
+            } finally {
+                staged.delete()
+            }
+        } catch (failure: IOException) {
+            Log.w("DatabaseHolder", "Using bundled snapshot after installation failed", failure)
+            try {
+                val staged = copyBundledAsset(context.cacheDir)
+                val candidate = try {
+                    openValidated(staged)
+                } catch (failure: Exception) {
+                    staged.delete()
+                    throw failure
+                }
+                database?.close()
+                database = candidate
+                fallbackAsset = staged
+            } catch (fallbackFailure: IOException) {
+                failure.addSuppressed(fallbackFailure)
+                return database ?: throw failure
+            }
+        }
+        return checkNotNull(database)
+    }
 
-        val staged = File.createTempFile("bundled-", ".db", context.filesDir)
+    private fun copyBundledAsset(directory: File): File {
+        val staged = File.createTempFile("bundled-", ".db", directory)
         try {
             openAsset().use { input -> staged.outputStream().use { input.copyTo(it) } }
-            open(staged).use { it.snapshotInfo() }
-            replace(staged)
-            return checkNotNull(database)
-        } finally {
+            return staged
+        } catch (failure: IOException) {
             staged.delete()
+            throw failure
         }
     }
 
-    private fun openCurrentIfRecent(builtAt: Instant): SQLiteDatabase? {
-        var local: SQLiteDatabase? = null
+    private fun openValidated(file: File): SQLiteDatabase {
+        val candidate = open(file)
         try {
-            val candidate = open(installed).also { local = it }
-            if (candidate.snapshotInfo().builtAt >= builtAt) {
-                local = null
-                return candidate
-            }
-        } catch (failure: SQLiteException) {
-            Log.w("DatabaseHolder", "Reinstalling unreadable snapshot", failure)
-        } catch (failure: InvalidSnapshotException) {
-            Log.w("DatabaseHolder", "Reinstalling invalid snapshot", failure)
-        } finally {
-            local?.close()
+            candidate.snapshotInfo()
+            return candidate
+        } catch (failure: Exception) {
+            candidate.close()
+            throw failure
         }
-        return null
+    }
+
+    private fun openExisting(file: File): SQLiteDatabase? {
+        if (!file.isFile) return null
+        return try {
+            openValidated(file)
+        } catch (failure: SQLiteException) {
+            Log.w("DatabaseHolder", "Unreadable snapshot at ${file.name}", failure)
+            null
+        } catch (failure: InvalidSnapshotException) {
+            Log.w("DatabaseHolder", "Invalid snapshot at ${file.name}", failure)
+            null
+        }
     }
 
     private fun replace(staged: File) {
-        val backupDir = Files.createTempDirectory(context.filesDir.toPath(), "snapshot-backup-")
-        val backup = backupDir.resolve(DATABASE_NAME)
         val live = installed.toPath()
+        val saved = backup.toPath()
+        val previous = database?.let { File(it.path) } ?: installed
+        database?.close()
+        database = null
+
+        var hasBackup = previous == backup
+        var movedStaged = false
         try {
-            if (installed.exists()) Files.createLink(backup, live)
-            Files.move(staged.toPath(), live, ATOMIC_MOVE, REPLACE_EXISTING)
-            val candidate = try {
-                open(installed)
-            } catch (failure: Exception) {
-                if (Files.exists(backup)) {
-                    Files.move(backup, live, ATOMIC_MOVE, REPLACE_EXISTING)
+            if (!hasBackup && installed.exists()) {
+                // A previous rollback may have left the usable snapshot in the backup.
+                if (previous == fallbackAsset && backup.isFile && openExisting(installed)?.use { true } != true) {
+                    hasBackup = true
                 } else {
+                    mover.move(live, saved, ATOMIC_MOVE)
+                    hasBackup = true
+                }
+            }
+            mover.move(staged.toPath(), live, ATOMIC_MOVE, REPLACE_EXISTING)
+            movedStaged = true
+            database = openValidated(installed)
+        } catch (failure: Exception) {
+            var recovery = previous
+            try {
+                if (hasBackup) {
+                    recovery = backup
+                    mover.move(saved, live, ATOMIC_MOVE, REPLACE_EXISTING)
+                    recovery = installed
+                } else if (movedStaged) {
                     Files.deleteIfExists(live)
                 }
-                throw failure
+            } catch (rollbackFailure: IOException) {
+                failure.addSuppressed(rollbackFailure)
             }
-            val previous = database
-            database = candidate
-            previous?.close()
-        } finally {
-            backup.toFile().delete()
-            backupDir.toFile().delete()
+            database = openExisting(recovery) ?: fallbackAsset?.let(::openExisting)
+            throw failure
         }
+        fallbackAsset?.delete()
+        fallbackAsset = null
+        Files.deleteIfExists(saved)
     }
 
     @Synchronized
     override fun close() {
         database?.close()
         database = null
+        fallbackAsset?.delete()
+        fallbackAsset = null
     }
 
     private fun open(file: File): SQLiteDatabase =

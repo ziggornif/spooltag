@@ -17,6 +17,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.AccessDeniedException
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.zip.GZIPOutputStream
@@ -46,6 +48,34 @@ class SnapshotSyncTest : SnapshotFixture() {
         assertEquals("new-hash", holder.info().dataHash)
         DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream).use { assertEquals("new-hash", it.info().dataHash) }
         assertSearchWorks()
+    }
+
+    @Test fun syncSwapWorksTwiceInARow() {
+        for (hash in listOf("first-hash", "second-hash")) {
+            val bytes = newSnapshot(hash = hash)
+            enqueueManifest(bytes, hash = hash)
+            enqueueDownload(bytes)
+            assertEquals(SyncOutcome.Updated, runSync())
+            assertEquals(hash, holder.info().dataHash)
+            assertSearchWorks()
+        }
+    }
+
+    @Test fun syncMoveFailureKeepsOldSnapshot() {
+        holder.close()
+        holder = DatabaseHolder(context, ::fixtureBuiltAt, ::fixtureStream) { source, target, options ->
+            if (source.fileName.toString().startsWith("incoming-")) {
+                throw AccessDeniedException(target.toString())
+            }
+            Files.move(source, target, *options)
+        }
+        repository = MaterialRepository(holder)
+        sync = SnapshotSync(holder, OkHttpClient(), server.url("/").toString())
+        val bytes = newSnapshot()
+        enqueueManifest(bytes)
+        enqueueDownload(bytes)
+
+        assertFailedWith("materials.db")
     }
 
     @Test fun syncUpToDate() {
@@ -127,13 +157,13 @@ class SnapshotSyncTest : SnapshotFixture() {
         server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
     }
 
-    private fun newSnapshot(sqliteVersion: Int = 1): ByteArray {
+    private fun newSnapshot(sqliteVersion: Int = 1, hash: String = "new-hash"): ByteArray {
         val file = File.createTempFile("fixture-", ".db", context.cacheDir)
         try {
             fixtureStream().use { input -> file.outputStream().use { input.copyTo(it) } }
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
                 db.version = sqliteVersion
-                db.execSQL("UPDATE meta SET value = 'new-hash' WHERE key = 'data_hash'")
+                db.execSQL("UPDATE meta SET value = ? WHERE key = 'data_hash'", arrayOf(hash))
                 db.execSQL("UPDATE meta SET value = '2099-01-01T00:00:00Z' WHERE key = 'built_at'")
             }
             return ByteArrayOutputStream().also { bytes ->
