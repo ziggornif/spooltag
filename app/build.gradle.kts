@@ -38,6 +38,12 @@ android {
         )
     }
 
+    buildTypes.named("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+
     if (listOf(releaseKeystore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).none { it.isNullOrBlank() }) {
         val releaseSigning = signingConfigs.create("release") {
             storeFile = file(requireNotNull(releaseKeystore))
@@ -80,6 +86,10 @@ abstract class VerifyReleaseHasNoFakeTags : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val manifest: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mapping: RegularFileProperty
+
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val apkDirectory: DirectoryProperty
@@ -92,6 +102,10 @@ abstract class VerifyReleaseHasNoFakeTags : DefaultTask() {
         }
 
         checkMarkers(manifest.get().asFile.readText(), "merged release manifest")
+        // R8 can rename fake-tag classes before the DEX files are scanned.
+        mapping.get().asFile.useLines { lines ->
+            lines.forEach { checkMarkers(it, "release R8 mapping") }
+        }
         val apks = apkDirectory.get().asFile.walkTopDown().filter { it.extension == "apk" }.toList()
         check(apks.isNotEmpty()) { "No release APK to verify" }
         for (apk in apks) {
@@ -116,6 +130,7 @@ val verifyReleaseHasNoFakeTags = tasks.register<VerifyReleaseHasNoFakeTags>("ver
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     verifyReleaseHasNoFakeTags.configure {
         manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        mapping.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
         apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
     }
 }
