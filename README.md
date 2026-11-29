@@ -14,47 +14,19 @@ SpoolTag is a native Android app for writing, reading, updating, and reusing Ope
 
 More in [Screenshots](#screenshots).
 
-**Status:** v1 features and UI are complete. Reading and tracking updates are verified on a real Prusament tag with a Fairphone 6; printer-side checks with the Prusa Core One+ are in progress. The app uses French labels and requires Android 10 or later. Follow the [acceptance checklist](docs/acceptance.md) for the Fairphone 6 and Prusa Core One+.
+## Install
+
+Download the APK from the [latest release](https://github.com/ziggornif/spooltag/releases/latest) and open it on your phone (allow installs from that app when Android asks). Requires Android 10 or later and a phone with NFC. The interface is in French.
+
+**Status:** reading and weight tracking are verified on a real Prusament tag with a Fairphone 6; checks with a Prusa Core One+ are in progress ([acceptance checklist](docs/acceptance.md)).
 
 ## Supported tags
 
-Use NFC-V (ISO 15693) tags. ICODE SLIX2 (320 bytes) is recommended. NFC-A NTAG chips such as NTAG215 and NTAG216 use a different protocol and memory layout. SpoolTag uses Android's NFC-V transport and the OpenPrintTag NFC-V layout, so these NFC-A chips are unsupported.
+NFC-V (ISO 15693) tags, ICODE SLIX2 recommended: the format used by OpenPrintTag and Prusament spools. NFC-A stickers such as NTAG215/216 are not supported.
 
-## Material library and updates
+## Material library
 
-The build converts the pinned OpenPrintTag database YAML into a SQLite snapshot and embeds it in the APK for offline search from the first launch. The daily GitHub Actions workflow publishes changed snapshots to the `db-snapshot` release as `materials.db.gz` and `snapshot.json`. The app checks for updates daily. To check immediately, open **Réglages** and tap **Rafraîchir la base**.
-
-## Build and install
-
-Install JDK 17 or newer with a JDK 17 toolchain available to Gradle. Install Android SDK platform `android-37.2`, Build Tools `37.0.0`, and Platform Tools for `adb`. Set `ANDROID_HOME` to your SDK location and enable USB debugging on your Android device.
-
-```sh
-git clone --recursive https://github.com/ziggornif/spooltag.git
-cd spooltag
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Testing
-
-Run `./gradlew build` to build all modules and run their automated checks. The format tests compare encoded tag images byte for byte with the official OpenPrintTag vectors in `third_party/openprinttag-specification/tests/encode_decode/`. The [real Prusament tag fixture](opt-core/src/test/resources/real-tags/) tests reading, byte-for-byte main-section re-encoding, auxiliary update boundaries, and reuse of a factory tag.
-
-Debug builds can receive simulated NFC tags through `adb`, so every NFC flow runs on an emulator without hardware. Release builds never contain them; `./gradlew check` fails if they do. With an emulator running, `./gradlew :app:connectedDebugAndroidTest` runs the end-to-end flows (read and weigh a spool, write a blank tag, reuse a password-protected tag, refuse locked and unsupported tags, retry an interrupted write). The `e2e` workflow runs them on GitHub Actions nightly and on demand. See [docs/fake-tags.md](docs/fake-tags.md).
-
-## Release
-
-Configure these GitHub Actions repository secrets before pushing a version tag:
-
-- `SIGNING_KEYSTORE_BASE64` contains the base64-encoded Android signing keystore.
-- `SIGNING_KEYSTORE_PASSWORD` opens the keystore.
-- `SIGNING_KEY_ALIAS` identifies the signing key.
-- `SIGNING_KEY_PASSWORD` unlocks the signing key.
-
-Push a version tag, for example `v1.0.0`. The release workflow runs `assembleRelease` and `bundleRelease` and attaches the signed `spooltag-1.0.0.apk` for sideloading and `spooltag-1.0.0.aab` for Play Console to the matching GitHub release. Local release builds are unsigned by default. To sign locally, set `SIGNING_KEYSTORE_PATH` to the keystore file and supply the same password and alias variables.
-
-For Google Play, enroll in Play App Signing and register the existing release keystore's certificate as the upload certificate. Keep the existing keystore to sign bundles for upload and APKs for GitHub. Google holds the app signing key and uses it to sign the APKs delivered by Play. With separate keys, Android requires an uninstall before switching between a GitHub APK and a Play install. [Play App Signing setup](https://support.google.com/googleplay/android-developer/answer/9842756)
-
-The workflow passes the full `vX.Y.Z` tag as `-PreleaseVersion`. Gradle sets `versionName` to `X.Y.Z` and `versionCode` to `X × 1,000,000 + Y × 1,000 + Z`. Minor and patch versions must be below 1,000, and the code must fit Google Play's range of 1 to 2,100,000,000. Without the property, local builds use `0.1.0-dev` and code `1`.
+About 16,800 filaments from the [OpenPrintTag database](https://github.com/OpenPrintTag/openprinttag-database) ship inside the app, so search works offline from the first launch. The app fetches a newer copy once a day (or on demand from **Réglages → Rafraîchir la base**).
 
 ## Screenshots
 
@@ -101,6 +73,17 @@ The app follows the phone's theme.
 </table>
 
 The tag screens were captured on an emulator with a simulated copy of a real Prusament factory tag (see [fake tags](docs/fake-tags.md)).
+
+## Build from source
+
+```sh
+git clone --recursive https://github.com/ziggornif/spooltag.git
+cd spooltag
+./gradlew assembleDebug    # JDK 17+, Android SDK platform android-37.2
+./gradlew build            # all tests, including the official OpenPrintTag vectors
+```
+
+Debug builds accept simulated NFC tags from `adb`, so every flow can be run and tested on an emulator: see [docs/fake-tags.md](docs/fake-tags.md). Maintainers publish releases as described in [docs/releasing.md](docs/releasing.md).
 
 ## License and credits
 
