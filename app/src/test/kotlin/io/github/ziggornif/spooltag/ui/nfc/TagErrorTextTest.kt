@@ -14,10 +14,11 @@ import io.github.ziggornif.spooltag.nfc.TagNotReusable
 import io.github.ziggornif.spooltag.nfc.UnsupportedTag
 import io.github.ziggornif.spooltag.nfc.WriteRejected
 import io.github.ziggornif.spooltag.nfc.WrongPassword
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import io.github.ziggornif.spooltag.ui.UiText
 import java.io.IOException
 import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class TagErrorTextTest {
     @Test fun everyTagErrorMapsToAResource() {
@@ -45,8 +46,8 @@ class TagErrorTextTest {
             IOException("transport detail") to R.string.error_operation_failed,
         )
         for ((error, id) in cases) {
-            assertEquals(id, error.toUiText(Locale.FRANCE).id)
+            assertEquals(id, (error.toUiText(Locale.FRANCE) as UiText.Res).id)
         }
-        assertEquals(listOf("05"), TagCommandError(5).toUiText(Locale.FRANCE).args.toList())
+        assertEquals(listOf("05"), (TagCommandError(5).toUiText(Locale.FRANCE) as UiText.Res).args.toList())
     }
 }

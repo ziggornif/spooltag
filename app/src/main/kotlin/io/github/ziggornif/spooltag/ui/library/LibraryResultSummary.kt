@@ -1,7 +1,7 @@
 package io.github.ziggornif.spooltag.ui.library
 
 import io.github.ziggornif.spooltag.data.MaterialRow
-import io.github.ziggornif.spooltag.ui.draft.fieldLabel
+import io.github.ziggornif.spooltag.ui.draft.fieldUnit
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.draft.withUnit
 import java.util.Locale
@@ -21,9 +21,9 @@ data class LibraryResultSummary(
     internal fun display(locale: Locale): String {
         val temperature = if (minTemperature != null && maxTemperature != null) {
             "${formatNumber(minTemperature, locale)}–${formatNumber(maxTemperature, locale)}"
-                .withUnit(fieldLabel(MAX_TEMPERATURE).unit)
+                .withUnit(fieldUnit(MAX_TEMPERATURE))
         } else null
-        val formattedWeight = weight?.let { formatNumber(it, locale).withUnit(fieldLabel(WEIGHT).unit) }
+        val formattedWeight = weight?.let { formatNumber(it, locale).withUnit(fieldUnit(WEIGHT)) }
         return listOfNotNull(brand, temperature, formattedWeight).joinToString(" · ")
     }
 }

@@ -5,7 +5,7 @@ import java.io.IOException
 sealed class TagError(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 // NoOptRecord and EncodedTooLarge propagate unchanged from opt-core.
-class UnsupportedTag(val techs: List<String>) :
+class UnsupportedTag(val techs: List<String>, val memorySize: Int? = null) :
     TagError("Unsupported tag (${techs.joinToString()})")
 class TagNotBlank : TagError("Tag already contains an OpenPrintTag record")
 class NoAuxRegion : TagError("Tag has no auxiliary region")

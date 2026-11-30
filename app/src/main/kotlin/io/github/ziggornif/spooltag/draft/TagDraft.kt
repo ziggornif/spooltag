@@ -46,10 +46,10 @@ data class TagDraft(val baseline: Section, val current: Section) {
 
     fun fits(regionSize: Int, config: SpecConfig): Boolean = encodedSize(config) <= regionSize
 
-    fun problems(config: SpecConfig): List<String> =
-        SanityCheck.missingRequired(config.main, current).map { "Champ obligatoire manquant : $it" } +
-            SanityCheck.check(current).map { (a, b) ->
-                "$a (${relationValue(a)}) doit être ≤ $b (${relationValue(b)})"
+    internal fun problems(config: SpecConfig): List<DraftProblem> =
+        SanityCheck.missingRequired(config.main, current).map(DraftProblem::MissingRequired) +
+            SanityCheck.check(current).map { (min, max) ->
+                DraftProblem.InvalidRange(min, relationValue(min), max, relationValue(max))
             }
 
     private fun relationValue(name: String): String = when (val value = current.values.getValue(name)) {
@@ -60,4 +60,9 @@ data class TagDraft(val baseline: Section, val current: Section) {
         }
         else -> error("Expected a numeric relation field: $name")
     }
+}
+
+internal sealed interface DraftProblem {
+    data class MissingRequired(val field: String) : DraftProblem
+    data class InvalidRange(val min: String, val minValue: String, val max: String, val maxValue: String) : DraftProblem
 }

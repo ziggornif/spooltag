@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.ui.tag
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldType
@@ -34,18 +38,18 @@ import io.github.ziggornif.spooltag.ui.components.SegmentedTabs
 import io.github.ziggornif.spooltag.ui.components.StatTile
 import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.TimestampEditor
-import io.github.ziggornif.spooltag.ui.draft.fieldLabel
+import io.github.ziggornif.spooltag.ui.draft.fieldName
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
-import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.draft.parseField
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.nfc.auxPatch
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.util.Locale
 
-private enum class WeightMode(val label: String, val field: String) {
-    WEIGH("Je la pèse", "Poids sur la balance (g)"),
-    REMAINING("Restant", "Poids restant (g)"),
-    CONSUMED("Consommé", "Poids consommé (g)"),
+private enum class WeightMode(@StringRes val label: Int, @StringRes val field: Int) {
+    WEIGH(R.string.tag_weigh_spool, R.string.tag_scale_weight),
+    REMAINING(R.string.tag_remaining, R.string.tag_remaining_weight_input),
+    CONSUMED(R.string.tag_consumed, R.string.tag_consumed_weight_input),
 }
 
 @Composable
@@ -57,7 +61,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
     val total = totalWeight(main)?.takeIf { it.isFinite() && it >= 0 }
     val knownTare = weight(main["empty_container_weight"])?.takeIf { it.isFinite() && it > 0 }
     val brand = (main["brand_name"] as? FieldValue.Str)?.value.orEmpty()
-    val emptySpool = listOf("Bobine vide", brand).filter { it.isNotBlank() }.joinToString(" ")
+    val emptySpool = listOf(stringResource(R.string.tag_empty_spool), brand).filter { it.isNotBlank() }.joinToString(" ")
     val originalConsumed = weight(original["consumed_weight"])
     var mode by remember(content) { mutableStateOf(WeightMode.WEIGH) }
     var weightInput by remember(content) { mutableStateOf<String?>(null) }
@@ -86,10 +90,10 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
     val tareError = mode == WeightMode.WEIGH && knownTare == null && tare == null &&
         (tareInput.isNotBlank() || !weightInput.isNullOrBlank())
     val weightError = when {
-        activeInput != null && input == null -> "Saisis un poids valide"
-        remaining != null && remaining < 0 -> "Le poids restant ne peut pas être négatif"
-        remaining != null && remaining > total -> "Le poids restant dépasse le poids total"
-        consumed != null && consumed < 0 -> "Le poids consommé ne peut pas être négatif"
+        activeInput != null && input == null -> stringResource(R.string.tag_invalid_weight)
+        remaining != null && remaining < 0 -> stringResource(R.string.tag_remaining_negative)
+        remaining != null && remaining > total -> stringResource(R.string.tag_remaining_exceeds_total)
+        consumed != null && consumed < 0 -> stringResource(R.string.tag_consumed_negative)
         else -> null
     }
 
@@ -107,7 +111,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SegmentedTabs(WeightMode.entries.map { it.label }, mode.ordinal) { index ->
+            SegmentedTabs(WeightMode.entries.map { stringResource(it.label) }, mode.ordinal) { index ->
                 if (index != mode.ordinal) {
                     if (weightError == null && !tareError) carriedConsumed = consumed
                     mode = WeightMode.entries[index]
@@ -115,24 +119,24 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 }
             }
             if (total == null && mode != WeightMode.CONSUMED) {
-                Text("Le poids total du filament est inconnu", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.tag_total_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            AuxTextField(mode.field, displayed, weightError, KeyboardType.Decimal,
+            AuxTextField(stringResource(mode.field), displayed, weightError, KeyboardType.Decimal,
                 enabled = total != null || mode == WeightMode.CONSUMED) { weightInput = it }
             if (mode == WeightMode.WEIGH) {
                 if (knownTare != null) {
-                    Text("$emptySpool : ${formatNumber(knownTare, locale).withUnit("g")}, lue sur le tag",
+                    Text(stringResource(R.string.tag_tare_read, emptySpool, formatNumber(knownTare, locale).withUnit("g")),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    AuxTextField("$emptySpool (g)", tareInput,
-                        "Saisis le poids de la bobine vide".takeIf { tareError }, KeyboardType.Decimal) {
+                    AuxTextField(stringResource(R.string.field_label_with_unit, emptySpool, "g"), tareInput,
+                        stringResource(R.string.tag_tare_required).takeIf { tareError }, KeyboardType.Decimal) {
                         tareInput = it
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile("Restant", grams(remaining, locale), Modifier.weight(1f))
-                StatTile("Consommé", grams(consumed ?: 0.0.takeIf { activeInput == null }, locale), Modifier.weight(1f))
+                StatTile(stringResource(R.string.tag_remaining), grams(remaining, locale), Modifier.weight(1f))
+                StatTile(stringResource(R.string.tag_consumed), grams(consumed ?: 0.0.takeIf { activeInput == null }, locale), Modifier.weight(1f))
             }
 
             for (name in if (purchaseExpanded) listOf("storage_location", "purchase_price", "purchase_currency")
@@ -146,14 +150,17 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                     })
                 }
                 val message = when (name) {
-                    "storage_location" -> "8 octets maximum"
-                    "purchase_currency" -> "Saisis un code de devise à trois lettres"
-                    else -> "Saisis un prix valide"
+                    "storage_location" -> pluralStringResource(R.plurals.tag_location_limit_count, 8, formatNumber(8, locale))
+                    "purchase_currency" -> stringResource(R.string.tag_invalid_currency)
+                    else -> stringResource(R.string.tag_invalid_price)
                 }
-                AuxTextField(if (name == "storage_location") "Emplacement (facultatif)" else fieldLabel(name).name,
+                AuxTextField(if (name == "storage_location") stringResource(R.string.tag_optional_location) else fieldName(name),
                     text, message.takeIf { name in errors },
                     if (field.type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text,
-                    counter = if (name == "storage_location") "${formatNumber(text.encodeToByteArray().size, locale)} / 8" else null,
+                    counter = if (name == "storage_location") pluralStringResource(
+                        R.plurals.tag_location_counter, text.encodeToByteArray().size,
+                        formatNumber(text.encodeToByteArray().size, locale), formatNumber(8, locale),
+                    ) else null,
                 ) { newText ->
                     text = newText
                     when (name) {
@@ -169,10 +176,10 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
             }
 
             if (!purchaseExpanded) {
-                DashedAddButton("Ajouter la date et le prix d’achat") { purchaseExpanded = true }
+                DashedAddButton(stringResource(R.string.tag_add_purchase)) { purchaseExpanded = true }
             } else TimestampEditor(
                 (edits["purchase_time"] ?: original["purchase_time"]) as? FieldValue.Timestamp,
-                fieldLabel("purchase_time").name,
+                fieldName("purchase_time"),
                 clearable = false,
             ) { value ->
                 if (value != null) change("purchase_time", value, true)
@@ -180,7 +187,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
         }
         Surface {
             PillButton(
-                "Écrire sur le tag",
+                stringResource(R.string.tag_write),
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 enabled = patch.values.isNotEmpty() && errors.isEmpty() && weightError == null && !tareError,
             ) { onSave(patch) }

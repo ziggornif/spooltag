@@ -2,16 +2,16 @@ package io.github.ziggornif.spooltag.ui.library
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.onNodeWithTag
-import io.github.ziggornif.spooltag.data.SnapshotFixture
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.data.PackageRow
+import io.github.ziggornif.spooltag.data.SnapshotFixture
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -23,10 +23,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h800dp")
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR-w480dp-h800dp")
 class LibraryScreenTest : SnapshotFixture() {
     @get:Rule val compose = createComposeRule()
 
@@ -43,7 +44,7 @@ class LibraryScreenTest : SnapshotFixture() {
         val newer = spool("new", 1000, 277)
         val smaller = spool("small", 500, 186)
         val duplicate = newer.copy(slug = "duplicate", gtin = 456)
-        val options = packageOptions(PackageChoice(material, listOf(old, newer, duplicate, smaller)), Locale.FRANCE)
+        val options = packageOptions(PackageChoice(material, listOf(old, newer, duplicate, smaller)), Locale.FRANCE, RuntimeEnvironment.getApplication().resources)
         assertEquals(listOf(smaller, newer, old), options.map { it.pkg })
         assertEquals(
             listOf(

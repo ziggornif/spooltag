@@ -1,5 +1,6 @@
 package io.github.ziggornif.spooltag.ui.draft
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -35,6 +39,7 @@ import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -43,10 +48,10 @@ import java.util.Locale
 private val rgba = Regex("#?(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{8})")
 private val englishGroupedNumber = Regex("""[+-]?[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]*)?(?:[eE][+-]?[0-9]+)?""")
 
-private fun dateFormat(locale: Locale): DateTimeFormatter {
+internal fun dateFormat(locale: Locale, zone: ZoneId = ZoneOffset.UTC): DateTimeFormatter {
     val formatter = if (locale.language == "fr") DateTimeFormatter.ofPattern("dd/MM/uuuu", locale)
-    else DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
-    return formatter.withZone(ZoneOffset.UTC)
+    else DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    return formatter.withZone(zone)
 }
 
 private fun String.removeGrouping(locale: Locale): String? = when {
@@ -77,14 +82,14 @@ internal fun parseField(type: FieldType, text: String, locale: Locale): FieldVal
     }
 }
 
-internal fun FieldDef.display(value: FieldValue?, locale: Locale): String = when (value) {
+internal fun FieldDef.display(value: FieldValue?, locale: Locale, resources: Resources): String = when (value) {
     null -> "—"
     is FieldValue.Str -> value.value
     is FieldValue.IntV -> if (name == "gtin") value.value.toString() else formatNumber(value.value, locale)
     is FieldValue.Num -> formatNumber(value.value, locale)
-    is FieldValue.Bool -> if (value.value) "Oui" else "Non"
-    is FieldValue.EnumV -> enumText(value.value, locale)
-    is FieldValue.EnumArr -> value.values.joinToString(", ", transform = { enumText(it, locale) })
+    is FieldValue.Bool -> resources.getString(if (value.value) R.string.common_yes else R.string.common_no)
+    is FieldValue.EnumV -> enumText(value.value, locale, resources)
+    is FieldValue.EnumArr -> value.values.joinToString(", ", transform = { enumText(it, locale, resources) })
     is FieldValue.Timestamp -> dateFormat(locale).format(Instant.ofEpochSecond(value.value))
     is FieldValue.Rgba -> value.displayHex()
     is FieldValue.Lab -> "${formatNumber(value.l, locale)} ; ${formatNumber(value.a, locale)} ; ${formatNumber(value.b, locale)}"
@@ -94,16 +99,18 @@ internal fun FieldDef.display(value: FieldValue?, locale: Locale): String = when
 @Composable
 internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftViewModel, shortTitle: String?) {
     val locale = currentUiLocale()
+    val resources = LocalResources.current
     val name = field.name
     val value = review.draft.current.values[name]
-    val label = fieldLabel(name)
-    val title = shortTitle ?: label.unit?.let { "${label.name} ($it)" } ?: label.name
+    val unit = fieldUnit(name)
+    val nameLabel = fieldName(name)
+    val title = shortTitle ?: unit?.let { stringResource(R.string.field_label_with_unit, nameLabel, it) } ?: nameLabel
     when (field.type) {
         FieldType.ENUM, FieldType.ENUM_ARRAY -> EnumEditor(field, value, title) { viewModel.set(name, it) }
         FieldType.TIMESTAMP -> TimestampEditor(value as? FieldValue.Timestamp, title) { viewModel.set(name, it) }
         else -> {
             val error = review.fieldErrors[name]
-            val text = review.inputs[name] ?: value?.let { field.display(it, locale) }.orEmpty()
+            val text = review.inputs[name] ?: value?.let { field.display(it, locale, resources) }.orEmpty()
             val colors = MaterialTheme.colorScheme
             val accent = SpoolTagTheme.colors.accentText
             OutlinedTextField(
@@ -123,8 +130,8 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                     errorContainerColor = colors.surfaceVariant,
                 ),
                 supportingText = when {
-                    error != null -> ({ Text(error) })
-                    field.type == FieldType.COLOR_LAB -> ({ Text("L* ; a* ; b*") })
+                    error != null -> ({ Text(error.asString()) })
+                    field.type == FieldType.COLOR_LAB -> ({ Text(stringResource(R.string.field_lab_hint)) })
                     else -> null
                 },
                 leadingIcon = if (field.type == FieldType.COLOR_RGBA) ({
@@ -144,6 +151,7 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
 @Composable
 private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, change: (FieldValue?) -> Unit) {
     val locale = currentUiLocale()
+    val resources = LocalResources.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     val multi = field.type == FieldType.ENUM_ARRAY
     val selected = (value as? FieldValue.EnumArr)?.values.orEmpty()
@@ -153,10 +161,10 @@ private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, chang
             onClick = { expanded = true },
             colors = ButtonDefaults.outlinedButtonColors(contentColor = SpoolTagTheme.colors.accentText),
         ) {
-            Text(if (value.isPresent()) field.display(value, locale) else "Choisir")
+            Text(if (value.isPresent()) field.display(value, locale, resources) else stringResource(R.string.common_choose))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("Effacer") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.common_clear)) }, onClick = {
                 change(null)
                 expanded = false
             })
@@ -165,7 +173,7 @@ private fun EnumEditor(field: FieldDef, value: FieldValue?, title: String, chang
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (multi) Checkbox(checked = key in selected, onCheckedChange = null)
-                            Text(field.enumText(key, locale))
+                            Text(field.enumText(key, locale, resources))
                         }
                     },
                     onClick = {
@@ -202,10 +210,10 @@ internal fun TimestampEditor(
                 onClick = { expanded = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
             ) {
-                Text(value?.let { dateFormat(locale).format(Instant.ofEpochSecond(it.value)) } ?: "Choisir")
+                Text(value?.let { dateFormat(locale).format(Instant.ofEpochSecond(it.value)) } ?: stringResource(R.string.common_choose))
             }
             if (value != null && clearable) {
-                TextButton(onClick = { change(null) }, colors = textButtonColors) { Text("Effacer") }
+                TextButton(onClick = { change(null) }, colors = textButtonColors) { Text(stringResource(R.string.common_clear)) }
             }
         }
     }
@@ -221,10 +229,10 @@ internal fun TimestampEditor(
                         state.selectedDateMillis?.let { change(FieldValue.Timestamp(it / 1000)) }
                         expanded = false
                     },
-                ) { Text("Valider") }
+                ) { Text(stringResource(R.string.common_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { expanded = false }, colors = textButtonColors) { Text("Annuler") }
+                TextButton(onClick = { expanded = false }, colors = textButtonColors) { Text(stringResource(R.string.common_cancel)) }
             },
         ) { DatePicker(state) }
     }

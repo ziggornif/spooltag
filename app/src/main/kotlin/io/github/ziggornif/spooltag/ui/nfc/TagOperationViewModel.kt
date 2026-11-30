@@ -9,8 +9,8 @@ import io.github.ziggornif.spooltag.nfc.TagNotBlank
 import io.github.ziggornif.spooltag.nfc.TagSession
 import io.github.ziggornif.spooltag.nfc.TagTransport
 import io.github.ziggornif.spooltag.nfc.UnsupportedTag
-import io.github.ziggornif.spooltag.nfc.WrongPassword
 import io.github.ziggornif.spooltag.nfc.WriteProgress
+import io.github.ziggornif.spooltag.nfc.WrongPassword
 import io.github.ziggornif.spooltag.opt.container.NoOptRecord
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -97,7 +97,7 @@ internal class TagOperationViewModel(
     private fun execute(session: TagSession, uid: ByteArray): ScanState = when (operation) {
         TagOperation.READ -> {
             val content = session.read()
-            if (content.image.size < 64) throw UnsupportedTag(listOf("NfcV (${content.image.size} octets)"))
+            if (content.image.size < 64) throw UnsupportedTag(listOf("NfcV"), memorySize = content.image.size)
             if (content.record == null) throw NoOptRecord()
             lastSpoolStore?.save(content)
             ScanState.Success(content)

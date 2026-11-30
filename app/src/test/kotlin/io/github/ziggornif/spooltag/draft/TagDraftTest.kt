@@ -93,7 +93,7 @@ class TagDraftTest {
         )
 
         assertEquals(
-            listOf("min_print_temperature (240) doit être ≤ max_print_temperature (210)"),
+            listOf(DraftProblem.InvalidRange("min_print_temperature", "240", "max_print_temperature", "210")),
             draft.problems(SpecConfig.bundled()),
         )
     }
@@ -101,7 +101,7 @@ class TagDraftTest {
     @Test
     fun missingMaterialClassIsProblem() {
         assertEquals(
-            listOf("Champ obligatoire manquant : material_class"),
+            listOf(DraftProblem.MissingRequired("material_class")),
             draft().problems(SpecConfig.bundled()),
         )
     }

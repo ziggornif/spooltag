@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -20,22 +21,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.ziggornif.spooltag.BuildConfig
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.data.SnapshotSync
-import io.github.ziggornif.spooltag.ui.components.TopBar
-import io.github.ziggornif.spooltag.ui.nfc.ScanScreen
-import io.github.ziggornif.spooltag.ui.nfc.TagOperation
-import io.github.ziggornif.spooltag.ui.nfc.TagOperationViewModel
-import io.github.ziggornif.spooltag.ui.nfc.NfcReaderController
-import io.github.ziggornif.spooltag.ui.settings.SettingsScreen
-import io.github.ziggornif.spooltag.ui.settings.SettingsViewModel
-import io.github.ziggornif.spooltag.ui.tag.AuxEditScreen
-import io.github.ziggornif.spooltag.ui.tag.TagDetailsScreen
-import io.github.ziggornif.spooltag.ui.tag.TagFlow
-import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
-import okhttp3.OkHttpClient
 import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.draft.TagDraft
+import io.github.ziggornif.spooltag.ui.components.TopBar
 import io.github.ziggornif.spooltag.ui.debug.RawReadScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftScreen
 import io.github.ziggornif.spooltag.ui.draft.DraftViewModel
@@ -45,9 +36,20 @@ import io.github.ziggornif.spooltag.ui.home.HomeScreen
 import io.github.ziggornif.spooltag.ui.home.HomeViewModel
 import io.github.ziggornif.spooltag.ui.library.LibraryScreen
 import io.github.ziggornif.spooltag.ui.library.LibraryViewModel
+import io.github.ziggornif.spooltag.ui.nfc.NfcReaderController
+import io.github.ziggornif.spooltag.ui.nfc.ScanScreen
+import io.github.ziggornif.spooltag.ui.nfc.TagOperation
+import io.github.ziggornif.spooltag.ui.nfc.TagOperationViewModel
+import io.github.ziggornif.spooltag.ui.settings.SettingsScreen
+import io.github.ziggornif.spooltag.ui.settings.SettingsViewModel
+import io.github.ziggornif.spooltag.ui.tag.AuxEditScreen
+import io.github.ziggornif.spooltag.ui.tag.TagDetailsScreen
+import io.github.ziggornif.spooltag.ui.tag.TagFlow
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Instant
+import okhttp3.OkHttpClient
 
 private const val DRAFT_ROUTE = "draft/{materialSlug}?package={packageSlug}&reuse={reuse}"
 private const val DRAFT_SECTION_ROUTE = "draft/section/{section}"
@@ -137,7 +139,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         Box(Modifier.fillMaxSize().consumeWindowInsets(padding)) {
                             when (val result = loaded) {
                                 LoadDraft.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                                LoadDraft.Unavailable -> CenteredText("Brouillon indisponible")
+                                LoadDraft.Unavailable -> CenteredText(stringResource(R.string.draft_unavailable))
                                 is LoadDraft.Ready -> {
                                     val model = viewModel(viewModelStoreOwner = owner) {
                                         DraftViewModel(
@@ -185,7 +187,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                         if ((operation != TagOperation.READ && input == null) ||
                             (operation in setOf(TagOperation.AUX, TagOperation.REUSE) && expected == null)
                         ) {
-                            CenteredText("Cette opération n’est plus disponible. Reviens à l’écran précédent.")
+                            CenteredText(stringResource(R.string.scan_unavailable))
                         } else {
                             val model = viewModel {
                                 TagOperationViewModel(
@@ -217,7 +219,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                 }
                 composable("tag") {
                     val details = tagFlow.details
-                    if (details == null) CenteredText("Relis le tag pour afficher son contenu.")
+                    if (details == null) CenteredText(stringResource(R.string.tag_read_again))
                     else TagDetailsScreen(details, container.spec,
                         onAux = { nav.navigate("tag/aux") },
                         onReuse = {
@@ -228,7 +230,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                 }
                 composable("tag/aux") {
                     val details = tagFlow.details
-                    if (details?.record?.aux == null) CenteredText("Zone auxiliaire indisponible")
+                    if (details?.record?.aux == null) CenteredText(stringResource(R.string.tag_tracking_unavailable))
                     else AuxEditScreen(details, container.spec) { patch ->
                         tagFlow.auxPatch = patch
                         nav.navigate("scan/aux")
@@ -249,14 +251,14 @@ internal fun SpooltagApp(reader: NfcReaderController) {
 @Composable
 internal fun AppTopBar(route: String, backEnabled: Boolean, onBack: () -> Unit) {
     val title = when (route) {
-        "tag" -> "Bobine scannée"
-        "tag/aux" -> "Mettre à jour le poids"
-        "scan/write" -> "Écrire sur un tag"
-        "scan/read" -> "Lire un tag"
-        "scan/reuse" -> "Réutiliser un tag"
-        "scan/aux" -> "Mettre à jour le poids"
-        "settings" -> "Réglages"
-        "debug" -> "Lecture brute (debug)"
+        "tag" -> stringResource(R.string.tag_scanned_spool)
+        "tag/aux" -> stringResource(R.string.tag_update_weight)
+        "scan/write" -> stringResource(R.string.draft_write)
+        "scan/read" -> stringResource(R.string.scan_read_title)
+        "scan/reuse" -> stringResource(R.string.scan_reuse_title)
+        "scan/aux" -> stringResource(R.string.tag_update_weight)
+        "settings" -> stringResource(R.string.settings_title)
+        "debug" -> stringResource(R.string.settings_debug_read)
         else -> null
     }
     if (title != null) {

@@ -42,6 +42,10 @@ android {
         localeFilters += listOf("en", "fr")
     }
 
+    lint {
+        error += setOf("MissingTranslation", "ExtraTranslation")
+    }
+
     defaultConfig {
         applicationId = "io.github.ziggornif.spooltag"
         minSdk = 29

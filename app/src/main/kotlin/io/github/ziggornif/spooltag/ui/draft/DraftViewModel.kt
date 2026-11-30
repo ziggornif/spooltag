@@ -1,43 +1,43 @@
 package io.github.ziggornif.spooltag.ui.draft
 
 import androidx.lifecycle.ViewModel
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.DraftMapper
 import io.github.ziggornif.spooltag.data.MaterialRepository
+import io.github.ziggornif.spooltag.draft.DraftProblem
 import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.draft.TagDraft
-import io.github.ziggornif.spooltag.opt.SanityCheck
 import io.github.ziggornif.spooltag.opt.section.FieldValidationException
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.ui.UiText
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 const val MAIN_REGION_SIZE = 206
 
-data class DraftReview(
+internal data class DraftReview(
     val draft: TagDraft,
     val size: Int?,
     internal val issues: List<DraftIssue>,
-    val fieldErrors: Map<String, String>,
+    val fieldErrors: Map<String, UiText>,
     val inputs: Map<String, String>,
 ) {
-    val problems: List<String> get() = issues.map { it.message }
-
     val canWrite: Boolean
         get() = size != null && size <= MAIN_REGION_SIZE && issues.isEmpty() && fieldErrors.isEmpty()
 
-    internal val firstWriteProblem: String?
+    internal val firstWriteProblem: UiText?
         get() = when {
-            size != null && size > MAIN_REGION_SIZE -> "Trop de données pour le tag : retire des champs"
+            size != null && size > MAIN_REGION_SIZE -> UiText.Res(R.string.draft_too_large)
             else -> issues.firstOrNull()?.message ?: fieldErrors.entries.firstOrNull()?.let { (field, error) ->
-                "${fieldLabel(field).name} : $error"
+                UiText.Res(R.string.draft_field_error, fieldNameText(field), error)
             }
         }
 }
 
-data class DraftIssue(val fields: Set<String>, val message: String)
+internal data class DraftIssue(val fields: Set<String>, val message: UiText)
 
 class DraftViewModel(
     initial: TagDraft,
@@ -45,11 +45,11 @@ class DraftViewModel(
     internal val manual: Boolean = false,
 ) : ViewModel() {
     private var inputs = emptyMap<String, String>()
-    private var inputErrors = emptyMap<String, String>()
+    private var inputErrors = emptyMap<String, UiText>()
     private val mutableDraft = MutableStateFlow(initial)
     val draft = mutableDraft.asStateFlow()
     private val mutableReview = MutableStateFlow(review(initial))
-    val review = mutableReview.asStateFlow()
+    internal val review = mutableReview.asStateFlow()
 
     fun set(name: String, value: FieldValue?) {
         inputs = inputs - name
@@ -62,7 +62,7 @@ class DraftViewModel(
         inputs = inputs + (name to text)
         val value = parseField(field.type, text, locale)
         if (value == null && text.isNotBlank()) {
-            inputErrors = inputErrors + (name to "Valeur invalide")
+            inputErrors = inputErrors + (name to UiText.Res(R.string.draft_invalid_value))
             publish(draft.value)
         } else {
             inputErrors = inputErrors - name
@@ -100,16 +100,26 @@ class DraftViewModel(
                     SectionCodec.encode(config.main, singleField)
                     found
                 } catch (_: FieldValidationException) {
-                    found + (name to "Valeur hors limites")
+                    found + (name to UiText.Res(R.string.draft_out_of_range))
                 }
             }
             null
         }
-        // TagDraft lists required fields first, followed by the relations from SanityCheck.
-        val issueFields = SanityCheck.missingRequired(config.main, current.current).map { setOf(it) } +
-            SanityCheck.check(current.current).map { setOf(it.fieldA, it.fieldB) }
-        val issues = issueFields.zip(current.problems(config)) { fields, message ->
-            DraftIssue(fields, localizeFieldNames(message))
+        val issues = current.problems(config).map { problem ->
+            when (problem) {
+                is DraftProblem.MissingRequired -> DraftIssue(
+                    setOf(problem.field),
+                    UiText.Res(R.string.draft_required_field, fieldNameText(problem.field)),
+                )
+                is DraftProblem.InvalidRange -> DraftIssue(
+                    setOf(problem.min, problem.max),
+                    UiText.Res(
+                        R.string.draft_range_relation,
+                        fieldNameText(problem.min), problem.minValue,
+                        fieldNameText(problem.max), problem.maxValue,
+                    ),
+                )
+            }
         }
         return DraftReview(current, size, issues, errors, inputs)
     }

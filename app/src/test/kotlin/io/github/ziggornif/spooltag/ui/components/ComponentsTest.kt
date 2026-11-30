@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ComponentsTest {
     @get:Rule val compose = createComposeRule()

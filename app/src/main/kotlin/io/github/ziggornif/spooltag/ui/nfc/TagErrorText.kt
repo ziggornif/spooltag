@@ -25,7 +25,12 @@ import java.io.IOException
 import java.util.Locale
 
 internal fun TagError.toUiText(locale: Locale): UiText.Res = when (this) {
-    is UnsupportedTag -> UiText.Res(R.string.error_unsupported_tag, techs.joinToString())
+    is UnsupportedTag -> UiText.Res(
+        R.string.error_unsupported_tag,
+        memorySize?.let {
+            UiText.Plural(R.plurals.error_unsupported_memory, it, techs.joinToString(), it.toString())
+        } ?: techs.joinToString(),
+    )
     is TagNotBlank -> UiText.Res(R.string.error_tag_not_blank)
     is NoAuxRegion -> UiText.Res(R.string.error_no_aux_region)
     is TagNotReusable -> UiText.Res(R.string.error_irreversible)
@@ -39,7 +44,7 @@ internal fun TagError.toUiText(locale: Locale): UiText.Res = when (this) {
     is IncompleteWrite -> UiText.Res(R.string.error_incomplete_write)
 }
 
-internal fun Throwable.toUiText(locale: Locale): UiText.Res = when (this) {
+internal fun Throwable.toUiText(locale: Locale): UiText = when (this) {
     is TagError -> toUiText(locale)
     is IOException -> when (this) {
         is TagConnectionLost -> UiText.Res(R.string.error_connection_lost)
@@ -50,8 +55,8 @@ internal fun Throwable.toUiText(locale: Locale): UiText.Res = when (this) {
     is UnsupportedTagFormat -> UiText.Res(R.string.error_unsupported_format, message.orEmpty())
     is NonEmptyTag -> UiText.Res(R.string.error_non_empty_tag)
     is NoOptRecord -> UiText.Res(R.string.error_no_opt_record)
-    is EncodedTooLarge -> UiText.Res(
-        R.string.error_encoded_too_large,
+    is EncodedTooLarge -> UiText.Plural(
+        R.plurals.error_encoded_size, encoded,
         formatNumber(encoded, locale),
         formatNumber(available, locale),
     )
@@ -60,7 +65,8 @@ internal fun Throwable.toUiText(locale: Locale): UiText.Res = when (this) {
 
 @Composable
 internal fun Throwable.scanErrorMessage(pending: Boolean): String {
-    val detail = toUiText(currentUiLocale()).asString()
+    val locale = currentUiLocale()
+    val detail = toUiText(locale).asString()
     val message = if (this is IncompleteWrite) {
         UiText.Res(R.string.error_operation_failed_detail, detail).asString()
     } else detail

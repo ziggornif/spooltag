@@ -1,12 +1,12 @@
 package io.github.ziggornif.spooltag.ui
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import java.util.Locale
 
 internal sealed interface UiText {
@@ -15,18 +15,19 @@ internal sealed interface UiText {
     data class Raw(val value: String) : UiText
 
     @Composable
-    fun asString(): String = when (this) {
-        is Res -> if (args.isEmpty()) stringResource(id) else stringResource(id, *args)
-        is Plural -> if (args.isEmpty()) pluralStringResource(id, count) else pluralStringResource(id, count, *args)
+    fun asString(): String = asString(LocalResources.current)
+
+    fun asString(context: Context): String = asString(context.resources)
+
+    private fun asString(resources: Resources): String = when (this) {
+        is Res -> if (args.isEmpty()) resources.getString(id) else resources.getString(id, *resolveArgs(args, resources))
+        is Plural -> if (args.isEmpty()) resources.getQuantityString(id, count)
+            else resources.getQuantityString(id, count, *resolveArgs(args, resources))
         is Raw -> value
     }
 
-    fun asString(context: Context): String = when (this) {
-        is Res -> if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
-        is Plural -> if (args.isEmpty()) context.resources.getQuantityString(id, count)
-            else context.resources.getQuantityString(id, count, *args)
-        is Raw -> value
-    }
+    private fun resolveArgs(args: Array<out Any>, resources: Resources): Array<Any> =
+        args.map { if (it is UiText) it.asString(resources) else it }.toTypedArray()
 }
 
 @Composable

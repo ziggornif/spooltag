@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h800dp")
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR-w480dp-h800dp")
 class HomeScreenTest {
     @get:Rule val compose = createComposeRule()
 

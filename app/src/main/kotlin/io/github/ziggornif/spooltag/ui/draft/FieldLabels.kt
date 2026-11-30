@@ -1,171 +1,192 @@
 package io.github.ziggornif.spooltag.ui.draft
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
+import io.github.ziggornif.spooltag.ui.UiText
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
-data class FieldLabel(val name: String, val unit: String? = null)
+private data class FieldLabel(@StringRes val nameRes: Int, val unit: String? = null)
 
 private val labels = mapOf(
-    "brand_name" to FieldLabel("Marque"),
-    "material_name" to FieldLabel("Nom du matériau"),
-    "material_class" to FieldLabel("Classe de matériau"),
-    "material_type" to FieldLabel("Type de matériau"),
-    "material_abbreviation" to FieldLabel("Abréviation"),
-    "gtin" to FieldLabel("Code GTIN"),
-    "brand_specific_instance_id" to FieldLabel("Identifiant de la bobine"),
-    "brand_specific_package_id" to FieldLabel("Identifiant du conditionnement"),
-    "brand_specific_material_id" to FieldLabel("Identifiant du matériau"),
-    "country_of_origin" to FieldLabel("Pays d’origine"),
-    "primary_color" to FieldLabel("Couleur principale"),
-    "primary_color_lab" to FieldLabel("Couleur principale (L*, a*, b*)"),
-    "primary_color_ral" to FieldLabel("Couleur principale", "RAL"),
-    "secondary_color_0" to FieldLabel("Couleur secondaire 1"),
-    "secondary_color_1" to FieldLabel("Couleur secondaire 2"),
-    "secondary_color_2" to FieldLabel("Couleur secondaire 3"),
-    "secondary_color_3" to FieldLabel("Couleur secondaire 4"),
-    "secondary_color_4" to FieldLabel("Couleur secondaire 5"),
-    "transmission_distance" to FieldLabel("Distance de transmission", "HueForge TD"),
-    "min_print_temperature" to FieldLabel("Température buse min", "°C"),
-    "max_print_temperature" to FieldLabel("Température buse max", "°C"),
-    "preheat_temperature" to FieldLabel("Température de préchauffage", "°C"),
-    "min_bed_temperature" to FieldLabel("Température plateau min", "°C"),
-    "max_bed_temperature" to FieldLabel("Température plateau max", "°C"),
-    "chamber_temperature" to FieldLabel("Température caisson", "°C"),
-    "min_chamber_temperature" to FieldLabel("Température caisson min", "°C"),
-    "max_chamber_temperature" to FieldLabel("Température caisson max", "°C"),
-    "density" to FieldLabel("Densité", "g/cm³"),
-    "filament_diameter" to FieldLabel("Diamètre du filament", "mm"),
-    "hardness_shore_a" to FieldLabel("Dureté Shore A"),
-    "hardness_shore_d" to FieldLabel("Dureté Shore D"),
-    "min_nozzle_diameter" to FieldLabel("Diamètre de buse min", "mm"),
-    "nominal_netto_full_weight" to FieldLabel("Poids net nominal", "g"),
-    "actual_netto_full_weight" to FieldLabel("Poids net réel", "g"),
-    "nominal_full_length" to FieldLabel("Longueur nominale", "mm"),
-    "actual_full_length" to FieldLabel("Longueur réelle", "mm"),
-    "empty_container_weight" to FieldLabel("Poids de la bobine vide", "g"),
-    "container_width" to FieldLabel("Largeur de la bobine", "mm"),
-    "container_outer_diameter" to FieldLabel("Diamètre extérieur de la bobine", "mm"),
-    "container_inner_diameter" to FieldLabel("Diamètre intérieur de la bobine", "mm"),
-    "container_hole_diameter" to FieldLabel("Diamètre de l’alésage", "mm"),
-    "drying_temperature" to FieldLabel("Température de séchage", "°C"),
-    "drying_time" to FieldLabel("Durée de séchage", "min"),
-    "tags" to FieldLabel("Propriétés"),
-    "certifications" to FieldLabel("Certifications"),
-    "manufactured_date" to FieldLabel("Date de fabrication"),
-    "expiration_date" to FieldLabel("Date de péremption"),
-    "write_protection" to FieldLabel("Protection en écriture"),
-    "consumed_weight" to FieldLabel("Poids consommé", "g"),
-    "remaining_weight" to FieldLabel("Poids restant", "g"),
-    "workgroup" to FieldLabel("Groupe de travail"),
-    "storage_location" to FieldLabel("Emplacement"),
-    "purchase_time" to FieldLabel("Date d’achat"),
-    "purchase_price" to FieldLabel("Prix d’achat"),
-    "purchase_currency" to FieldLabel("Devise d’achat"),
-    "last_stir_time" to FieldLabel("Dernier brassage"),
-    "general_purpose_range_user" to FieldLabel("Fournisseur des champs personnalisés"),
-    "instance_uuid" to FieldLabel("UUID de la bobine"),
-    "material_uuid" to FieldLabel("UUID du matériau"),
-    "package_uuid" to FieldLabel("UUID du conditionnement"),
-    "brand_uuid" to FieldLabel("UUID de la marque"),
-    "viscosity_18c" to FieldLabel("Viscosité à 18\u00a0°C", "mPa·s"),
-    "viscosity_25c" to FieldLabel("Viscosité à 25\u00a0°C", "mPa·s"),
-    "viscosity_40c" to FieldLabel("Viscosité à 40\u00a0°C", "mPa·s"),
-    "viscosity_60c" to FieldLabel("Viscosité à 60\u00a0°C", "mPa·s"),
-    "container_volumetric_capacity" to FieldLabel("Capacité du contenant", "ml"),
-    "cure_wavelength" to FieldLabel("Longueur d’onde de polymérisation", "nm"),
+    "brand_name" to FieldLabel(R.string.field_brand_name),
+    "material_name" to FieldLabel(R.string.field_material_name),
+    "material_class" to FieldLabel(R.string.field_material_class),
+    "material_type" to FieldLabel(R.string.field_material_type),
+    "material_abbreviation" to FieldLabel(R.string.field_material_abbreviation),
+    "gtin" to FieldLabel(R.string.field_gtin),
+    "brand_specific_instance_id" to FieldLabel(R.string.field_brand_specific_instance_id),
+    "brand_specific_package_id" to FieldLabel(R.string.field_brand_specific_package_id),
+    "brand_specific_material_id" to FieldLabel(R.string.field_brand_specific_material_id),
+    "country_of_origin" to FieldLabel(R.string.field_country_of_origin),
+    "primary_color" to FieldLabel(R.string.field_primary_color),
+    "primary_color_lab" to FieldLabel(R.string.field_primary_color_lab),
+    "primary_color_ral" to FieldLabel(R.string.field_primary_color_ral, "RAL"),
+    "secondary_color_0" to FieldLabel(R.string.field_secondary_color_0),
+    "secondary_color_1" to FieldLabel(R.string.field_secondary_color_1),
+    "secondary_color_2" to FieldLabel(R.string.field_secondary_color_2),
+    "secondary_color_3" to FieldLabel(R.string.field_secondary_color_3),
+    "secondary_color_4" to FieldLabel(R.string.field_secondary_color_4),
+    "transmission_distance" to FieldLabel(R.string.field_transmission_distance, "HueForge TD"),
+    "min_print_temperature" to FieldLabel(R.string.field_min_print_temperature, "°C"),
+    "max_print_temperature" to FieldLabel(R.string.field_max_print_temperature, "°C"),
+    "preheat_temperature" to FieldLabel(R.string.field_preheat_temperature, "°C"),
+    "min_bed_temperature" to FieldLabel(R.string.field_min_bed_temperature, "°C"),
+    "max_bed_temperature" to FieldLabel(R.string.field_max_bed_temperature, "°C"),
+    "chamber_temperature" to FieldLabel(R.string.field_chamber_temperature, "°C"),
+    "min_chamber_temperature" to FieldLabel(R.string.field_min_chamber_temperature, "°C"),
+    "max_chamber_temperature" to FieldLabel(R.string.field_max_chamber_temperature, "°C"),
+    "density" to FieldLabel(R.string.field_density, "g/cm³"),
+    "filament_diameter" to FieldLabel(R.string.field_filament_diameter, "mm"),
+    "hardness_shore_a" to FieldLabel(R.string.field_hardness_shore_a),
+    "hardness_shore_d" to FieldLabel(R.string.field_hardness_shore_d),
+    "min_nozzle_diameter" to FieldLabel(R.string.field_min_nozzle_diameter, "mm"),
+    "nominal_netto_full_weight" to FieldLabel(R.string.field_nominal_netto_full_weight, "g"),
+    "actual_netto_full_weight" to FieldLabel(R.string.field_actual_netto_full_weight, "g"),
+    "nominal_full_length" to FieldLabel(R.string.field_nominal_full_length, "mm"),
+    "actual_full_length" to FieldLabel(R.string.field_actual_full_length, "mm"),
+    "empty_container_weight" to FieldLabel(R.string.field_empty_container_weight, "g"),
+    "container_width" to FieldLabel(R.string.field_container_width, "mm"),
+    "container_outer_diameter" to FieldLabel(R.string.field_container_outer_diameter, "mm"),
+    "container_inner_diameter" to FieldLabel(R.string.field_container_inner_diameter, "mm"),
+    "container_hole_diameter" to FieldLabel(R.string.field_container_hole_diameter, "mm"),
+    "drying_temperature" to FieldLabel(R.string.field_drying_temperature, "°C"),
+    "drying_time" to FieldLabel(R.string.field_drying_time, "min"),
+    "tags" to FieldLabel(R.string.field_tags),
+    "certifications" to FieldLabel(R.string.field_certifications),
+    "manufactured_date" to FieldLabel(R.string.field_manufactured_date),
+    "expiration_date" to FieldLabel(R.string.field_expiration_date),
+    "write_protection" to FieldLabel(R.string.field_write_protection),
+    "consumed_weight" to FieldLabel(R.string.field_consumed_weight, "g"),
+    "remaining_weight" to FieldLabel(R.string.field_remaining_weight, "g"),
+    "workgroup" to FieldLabel(R.string.field_workgroup),
+    "storage_location" to FieldLabel(R.string.field_storage_location),
+    "purchase_time" to FieldLabel(R.string.field_purchase_time),
+    "purchase_price" to FieldLabel(R.string.field_purchase_price),
+    "purchase_currency" to FieldLabel(R.string.field_purchase_currency),
+    "last_stir_time" to FieldLabel(R.string.field_last_stir_time),
+    "general_purpose_range_user" to FieldLabel(R.string.field_general_purpose_range_user),
+    "instance_uuid" to FieldLabel(R.string.field_instance_uuid),
+    "material_uuid" to FieldLabel(R.string.field_material_uuid),
+    "package_uuid" to FieldLabel(R.string.field_package_uuid),
+    "brand_uuid" to FieldLabel(R.string.field_brand_uuid),
+    "viscosity_18c" to FieldLabel(R.string.field_viscosity_18c, "mPa·s"),
+    "viscosity_25c" to FieldLabel(R.string.field_viscosity_25c, "mPa·s"),
+    "viscosity_40c" to FieldLabel(R.string.field_viscosity_40c, "mPa·s"),
+    "viscosity_60c" to FieldLabel(R.string.field_viscosity_60c, "mPa·s"),
+    "container_volumetric_capacity" to FieldLabel(R.string.field_container_volumetric_capacity, "ml"),
+    "cure_wavelength" to FieldLabel(R.string.field_cure_wavelength, "nm"),
 )
 
-fun fieldLabel(field: String): FieldLabel = labels[field] ?: FieldLabel(field)
+internal fun fieldUnit(field: String): String? = labels[field]?.unit
+
+internal fun fieldNameText(field: String): UiText =
+    labels[field]?.let { UiText.Res(it.nameRes) } ?: UiText.Raw(field)
+
+@Composable
+internal fun fieldName(field: String): String = fieldNameText(field).asString()
 
 private val enumLabels = mapOf(
-    "filtration_recommended" to "Filtration recommandée",
-    "biocompatible" to "Biocompatible",
-    "home_compostable" to "Compostable à domicile",
-    "industrially_compostable" to "Compostable industriellement",
-    "bio_based" to "Biosourcé",
-    "antibacterial" to "Antibactérien",
-    "air_filtering" to "Filtre l’air",
-    "abrasive" to "Abrasif",
-    "foaming" to "Expansible à l’extrusion",
-    "castable" to "Pour moulage à modèle perdu",
-    "self_extinguishing" to "Auto-extinguible",
-    "paramagnetic" to "Paramagnétique",
-    "radiation_shielding" to "Protection contre les rayonnements",
-    "high_temperature" to "Résistant aux hautes températures",
-    "high_speed" to "Impression rapide",
-    "uv_resistant" to "Résistant aux UV",
-    "esd_safe" to "Dissipatif électrostatique (ESD)",
-    "conductive" to "Conducteur électrique",
-    "emi_shielding" to "Blindage électromagnétique",
-    "blend" to "Mélange de polymères ou d’additifs",
-    "water_soluble" to "Soluble dans l’eau",
-    "ipa_soluble" to "Soluble dans l’alcool isopropylique",
-    "limonene_soluble" to "Soluble dans le limonène",
-    "acetone_soluble" to "Soluble dans l’acétone",
-    "low_outgassing" to "Faible dégazage",
-    "matte" to "Mat",
-    "silk" to "Soyeux",
-    "translucent" to "Translucide",
-    "transparent" to "Transparent",
-    "without_pigments" to "Sans pigments",
-    "iridescent" to "Irisé",
-    "pearlescent" to "Nacré",
-    "glitter" to "Pailleté",
-    "glow_in_the_dark" to "Phosphorescent",
-    "neon" to "Fluorescent",
-    "illuminescent_color_change" to "Luminescence de couleur différente",
-    "temperature_color_change" to "Thermochromique",
-    "gradual_color_change" to "Dégradé de couleurs",
-    "coextruded" to "Couleurs coextrudées",
-    "contains_carbon" to "Contient du carbone",
-    "contains_carbon_fiber" to "Contient des fibres de carbone",
-    "contains_carbon_nano_tubes" to "Contient des nanotubes de carbone",
-    "contains_graphene" to "Contient du graphène",
-    "contains_glass" to "Contient du verre",
-    "contains_glass_fiber" to "Contient des fibres de verre",
-    "contains_kevlar" to "Contient du Kevlar",
-    "contains_ptfe" to "Contient du PTFE",
-    "contains_stone" to "Contient de la pierre",
-    "contains_magnetite" to "Contient de la magnétite",
-    "contains_organic_material" to "Contient des matières organiques",
-    "contains_cork" to "Contient du liège",
-    "contains_wax" to "Contient de la cire",
-    "contains_wood" to "Contient du bois",
-    "contains_algae" to "Contient des algues",
-    "contains_bamboo" to "Contient du bambou",
-    "contains_pine" to "Contient du pin",
-    "contains_ceramic" to "Contient de la céramique",
-    "contains_boron_carbide" to "Contient du carbure de bore",
-    "contains_metal" to "Contient du métal",
-    "contains_bronze" to "Contient du bronze",
-    "contains_iron" to "Contient du fer",
-    "contains_steel" to "Contient de l’acier",
-    "contains_silver" to "Contient de l’argent",
-    "contains_copper" to "Contient du cuivre",
-    "contains_aluminium" to "Contient de l’aluminium",
-    "contains_brass" to "Contient du laiton",
-    "contains_tungsten" to "Contient du tungstène",
-    "imitates_wood" to "Imitation bois",
-    "imitates_metal" to "Imitation métal",
-    "imitates_marble" to "Imitation marbre",
-    "imitates_stone" to "Imitation pierre",
-    "lithophane" to "Pour lithophanie",
-    "recycled" to "Contient des matières recyclées",
-    "limited_edition" to "Édition limitée",
-    "ul_2818" to "UL 2818",
-    "ul_94_v0" to "UL 94 V-0",
-    "ul_2904" to "UL 2904",
+    "filtration_recommended" to R.string.enum_filtration_recommended,
+    "biocompatible" to R.string.enum_biocompatible,
+    "home_compostable" to R.string.enum_home_compostable,
+    "industrially_compostable" to R.string.enum_industrially_compostable,
+    "bio_based" to R.string.enum_bio_based,
+    "antibacterial" to R.string.enum_antibacterial,
+    "air_filtering" to R.string.enum_air_filtering,
+    "abrasive" to R.string.enum_abrasive,
+    "foaming" to R.string.enum_foaming,
+    "castable" to R.string.enum_castable,
+    "self_extinguishing" to R.string.enum_self_extinguishing,
+    "paramagnetic" to R.string.enum_paramagnetic,
+    "radiation_shielding" to R.string.enum_radiation_shielding,
+    "high_temperature" to R.string.enum_high_temperature,
+    "high_speed" to R.string.enum_high_speed,
+    "uv_resistant" to R.string.enum_uv_resistant,
+    "esd_safe" to R.string.enum_esd_safe,
+    "conductive" to R.string.enum_conductive,
+    "emi_shielding" to R.string.enum_emi_shielding,
+    "blend" to R.string.enum_blend,
+    "water_soluble" to R.string.enum_water_soluble,
+    "ipa_soluble" to R.string.enum_ipa_soluble,
+    "limonene_soluble" to R.string.enum_limonene_soluble,
+    "acetone_soluble" to R.string.enum_acetone_soluble,
+    "low_outgassing" to R.string.enum_low_outgassing,
+    "matte" to R.string.enum_matte,
+    "silk" to R.string.enum_silk,
+    "translucent" to R.string.enum_translucent,
+    "transparent" to R.string.enum_transparent,
+    "without_pigments" to R.string.enum_without_pigments,
+    "iridescent" to R.string.enum_iridescent,
+    "pearlescent" to R.string.enum_pearlescent,
+    "glitter" to R.string.enum_glitter,
+    "glow_in_the_dark" to R.string.enum_glow_in_the_dark,
+    "neon" to R.string.enum_neon,
+    "illuminescent_color_change" to R.string.enum_illuminescent_color_change,
+    "temperature_color_change" to R.string.enum_temperature_color_change,
+    "gradual_color_change" to R.string.enum_gradual_color_change,
+    "coextruded" to R.string.enum_coextruded,
+    "contains_carbon" to R.string.enum_contains_carbon,
+    "contains_carbon_fiber" to R.string.enum_contains_carbon_fiber,
+    "contains_carbon_nano_tubes" to R.string.enum_contains_carbon_nano_tubes,
+    "contains_graphene" to R.string.enum_contains_graphene,
+    "contains_glass" to R.string.enum_contains_glass,
+    "contains_glass_fiber" to R.string.enum_contains_glass_fiber,
+    "contains_kevlar" to R.string.enum_contains_kevlar,
+    "contains_ptfe" to R.string.enum_contains_ptfe,
+    "contains_stone" to R.string.enum_contains_stone,
+    "contains_magnetite" to R.string.enum_contains_magnetite,
+    "contains_organic_material" to R.string.enum_contains_organic_material,
+    "contains_cork" to R.string.enum_contains_cork,
+    "contains_wax" to R.string.enum_contains_wax,
+    "contains_wood" to R.string.enum_contains_wood,
+    "contains_algae" to R.string.enum_contains_algae,
+    "contains_bamboo" to R.string.enum_contains_bamboo,
+    "contains_pine" to R.string.enum_contains_pine,
+    "contains_ceramic" to R.string.enum_contains_ceramic,
+    "contains_boron_carbide" to R.string.enum_contains_boron_carbide,
+    "contains_metal" to R.string.enum_contains_metal,
+    "contains_bronze" to R.string.enum_contains_bronze,
+    "contains_iron" to R.string.enum_contains_iron,
+    "contains_steel" to R.string.enum_contains_steel,
+    "contains_silver" to R.string.enum_contains_silver,
+    "contains_copper" to R.string.enum_contains_copper,
+    "contains_aluminium" to R.string.enum_contains_aluminium,
+    "contains_brass" to R.string.enum_contains_brass,
+    "contains_tungsten" to R.string.enum_contains_tungsten,
+    "imitates_wood" to R.string.enum_imitates_wood,
+    "imitates_metal" to R.string.enum_imitates_metal,
+    "imitates_marble" to R.string.enum_imitates_marble,
+    "imitates_stone" to R.string.enum_imitates_stone,
+    "lithophane" to R.string.enum_lithophane,
+    "recycled" to R.string.enum_recycled,
+    "limited_edition" to R.string.enum_limited_edition,
+    "ul_2818" to R.string.enum_ul_2818,
+    "ul_94_v0" to R.string.enum_ul_94_v0,
+    "ul_2904" to R.string.enum_ul_2904,
 )
 
-internal fun FieldDef.enumText(key: Int, locale: Locale): String {
+private val protectionLabels = mapOf(
+    "no" to R.string.enum_write_protection_none,
+    "irreversible" to R.string.enum_write_protection_irreversible,
+    "protect_page_unlockable" to R.string.enum_write_protection_password,
+)
+
+internal fun FieldDef.enumText(key: Int, locale: Locale, resources: Resources): String {
     val specName = enumItems?.get(key) ?: return formatNumber(key, locale)
-    val label = if (name == "tags" || name == "certifications") enumLabels[specName] else null
-    return label ?: specName.replace('_', ' ')
+    val label = when (name) {
+        "tags", "certifications" -> enumLabels[specName]
+        "write_protection" -> protectionLabels[specName]
+        else -> null
+    }
+    return label?.let(resources::getString) ?: specName.replace('_', ' ')
 }
 
 internal fun FieldValue?.isPresent(): Boolean = when (this) {
@@ -186,9 +207,9 @@ internal fun formatNumber(value: Long, locale: Locale): String = numberFormat(lo
 
 internal fun formatNumber(value: Int, locale: Locale): String = formatNumber(value.toLong(), locale)
 
-internal fun FieldDef.displayWithUnit(value: FieldValue?, locale: Locale): String {
+internal fun FieldDef.displayWithUnit(value: FieldValue?, locale: Locale, resources: Resources): String {
     if (name == "drying_time" && value is FieldValue.IntV) return formatDuration(value.value, locale)
-    return display(value, locale).withUnit(fieldLabel(name).unit.takeIf { value != null })
+    return display(value, locale, resources).withUnit(fieldUnit(name).takeIf { value != null })
 }
 
 private fun formatDuration(minutes: Long, locale: Locale): String {
@@ -205,8 +226,3 @@ internal fun FieldValue.Rgba.displayHex(): String {
 }
 
 internal fun String.withUnit(unit: String?): String = if (unit == null) this else "$this\u00a0$unit"
-
-private val identifiers = Regex("\\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\\b")
-
-internal fun localizeFieldNames(problem: String): String =
-    identifiers.replace(problem) { fieldLabel(it.value).name }

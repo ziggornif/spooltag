@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,15 +51,12 @@ import io.github.ziggornif.spooltag.ui.components.StepList
 import io.github.ziggornif.spooltag.ui.components.StepState
 import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.currentUiLocale
-import io.github.ziggornif.spooltag.ui.tag.PasswordDialog
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.tag.PasswordDialog
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal const val UNKNOWN_PROTECTION_MESSAGE =
-    "La protection de ce tag est inconnue. Utilise un tag vierge."
 
 @Composable
 internal fun ScanScreen(
@@ -124,14 +122,14 @@ internal fun ScanScreen(
             onDismissRequest = { abandonDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large,
-            title = { Text("Abandonner l’écriture ?") },
-            text = { Text("Le contenu du tag peut être partiellement écrit. Relis le tag avant de l’utiliser.") },
+            title = { Text(stringResource(R.string.scan_abandon_question)) },
+            text = { Text(stringResource(R.string.scan_partial_write)) },
             confirmButton = {
-                PillButton("Abandonner", onClick = { model.abandon(); abandonDialog = false })
+                PillButton(stringResource(R.string.scan_abandon), onClick = { model.abandon(); abandonDialog = false })
             },
             dismissButton = {
                 TextButton(onClick = { abandonDialog = false }) {
-                    Text("Continuer", color = SpoolTagTheme.colors.accentText)
+                    Text(stringResource(R.string.common_continue), color = SpoolTagTheme.colors.accentText)
                 }
             },
         )
@@ -157,32 +155,32 @@ internal fun ScanScreen(
                 }
                 ScanIllustration(progress = fraction, animateWaiting = state == ScanState.Waiting)
                 when (val result = state) {
-                    ScanState.Waiting -> ScanTitle("Approche le téléphone de la bobine")
-                    ScanState.Working -> ScanTitle("Ne bouge pas le téléphone")
-                    ScanState.DifferentTag -> ScanTitle("Ce n’est pas le même tag. Approche la bobine d’origine.", error = true)
-                    ScanState.Password -> PillButton("Saisir le mot de passe", onClick = { passwordDialog = true })
+                    ScanState.Waiting -> ScanTitle(stringResource(R.string.scan_hold_against_spool))
+                    ScanState.Working -> ScanTitle(stringResource(R.string.scan_hold_still))
+                    ScanState.DifferentTag -> ScanTitle(stringResource(R.string.scan_different_tag), error = true)
+                    ScanState.Password -> PillButton(stringResource(R.string.scan_enter_password), onClick = { passwordDialog = true })
                     ScanState.Abandoned -> {
-                        ScanTitle("Le contenu du tag peut être partiellement écrit. Relis le tag avant de l’utiliser.")
-                        PillButton("Relire le tag", onClick = onReadAgain)
+                        ScanTitle(stringResource(R.string.scan_partial_write))
+                        PillButton(stringResource(R.string.scan_read_again), onClick = onReadAgain)
                     }
                     is ScanState.Incomplete -> ScanTitle(stringResource(R.string.error_incomplete_write), error = true)
-                    is ScanState.Success -> ScanTitle(if (result.content == null) "Écriture vérifiée" else "Tag lu")
+                    is ScanState.Success -> ScanTitle(if (result.content == null) stringResource(R.string.scan_write_verified) else stringResource(R.string.scan_read_success))
                     is ScanState.OfferReuse -> {
                         val name = (result.content.record?.readMain()?.section?.values?.get("material_name")
-                            as? FieldValue.Str)?.value ?: "un matériau OpenPrintTag"
-                        ScanTitle("Ce tag contient déjà $name.")
+                            as? FieldValue.Str)?.value ?: stringResource(R.string.scan_existing_material)
+                        ScanTitle(stringResource(R.string.scan_tag_contains, name))
                         when (result.content.protection) {
                             Protection.IRREVERSIBLE -> Text(stringResource(R.string.error_irreversible))
-                            Protection.UNKNOWN -> Text(UNKNOWN_PROTECTION_MESSAGE)
-                            else -> PillButton("Le réutiliser ?", onClick = { onReuse(result.content) })
+                            Protection.UNKNOWN -> Text(stringResource(R.string.scan_unknown_protection))
+                            else -> PillButton(stringResource(R.string.scan_offer_reuse), onClick = { onReuse(result.content) })
                         }
                     }
                     is ScanState.Failure -> {
                         ScanTitle(result.error.scanErrorMessage(model.hasIncompleteWrite()), error = true)
                         if (result.error is WrongPassword) {
-                            PillButton("Saisir le mot de passe", onClick = { passwordDialog = true })
+                            PillButton(stringResource(R.string.scan_enter_password), onClick = { passwordDialog = true })
                         } else {
-                            Text("Approche de nouveau le téléphone de la bobine", textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.scan_hold_again), textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -192,12 +190,12 @@ internal fun ScanScreen(
             }
         }
         if (model.hasIncompleteWrite() && state != ScanState.Working) {
-            ScanOutlinedButton("Abandonner", enabled = !scanning, onClick = { abandonDialog = true })
+            ScanOutlinedButton(stringResource(R.string.scan_abandon), enabled = !scanning, onClick = { abandonDialog = true })
         }
         if (completed) {
-            PillButton("Terminer", modifier = Modifier.fillMaxWidth(), onClick = onDone)
+            PillButton(stringResource(R.string.common_done), modifier = Modifier.fillMaxWidth(), onClick = onDone)
         } else {
-            ScanOutlinedButton("Annuler", enabled = !scanning, onClick = onCancel)
+            ScanOutlinedButton(stringResource(R.string.common_cancel), enabled = !scanning, onClick = onCancel)
         }
     }
 }
@@ -245,12 +243,15 @@ private fun ScanMaterialPill(material: Section?) {
 internal fun ScanWriteSteps(progress: WriteProgress?, completed: Boolean) {
     val locale = currentUiLocale()
     val verification = progress?.phase == Phase.Verifying
-    val writing = if (progress == null) "Écriture" else "Écriture · ${formatNumber(progress.written, locale)} blocs sur ${formatNumber(progress.total, locale)}"
+    val writing = if (progress == null) stringResource(R.string.scan_writing) else pluralStringResource(
+        R.plurals.scan_block_progress, progress.total,
+        formatNumber(progress.written, locale), formatNumber(progress.total, locale),
+    )
     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp)) {
             StepList(listOf(
                 Step(
-                    if (progress != null) "Tag détecté · NFC-V" else "Tag détecté",
+                    if (progress != null) stringResource(R.string.scan_detected_nfc_v) else stringResource(R.string.scan_detected),
                     if (progress != null) StepState.Done else StepState.Pending,
                 ),
                 Step(writing, when {
@@ -258,7 +259,7 @@ internal fun ScanWriteSteps(progress: WriteProgress?, completed: Boolean) {
                     progress != null -> StepState.Active
                     else -> StepState.Pending
                 }),
-                Step("Vérification", when {
+                Step(stringResource(R.string.scan_verifying), when {
                     completed -> StepState.Done
                     verification -> StepState.Active
                     else -> StepState.Pending

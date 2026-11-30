@@ -2,10 +2,12 @@ package io.github.ziggornif.spooltag.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.BrandRow
 import io.github.ziggornif.spooltag.data.MaterialRepository
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.data.PackageRow
+import io.github.ziggornif.spooltag.ui.UiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,7 +22,7 @@ private const val GENERIC_BRAND = "spooltag-generic"
 private const val RESULT_LIMIT = 100
 internal val genericTypes = listOf("PLA", "PETG", "ASA")
 
-data class LibraryState(
+internal data class LibraryState(
     val query: String = "",
     val brandSlug: String? = null,
     val manual: Boolean = false,
@@ -28,7 +30,7 @@ data class LibraryState(
     val brandNames: Map<String, String> = emptyMap(),
     val materials: List<MaterialRow> = emptyList(),
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val packageChoice: PackageChoice? = null,
     val summaries: Map<String, LibraryResultSummary> = emptyMap(),
     val hasMoreResults: Boolean = false,
@@ -61,7 +63,7 @@ class LibraryViewModel(
     initialQuery: String = "",
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LibraryState(query = initialQuery))
-    val state = mutableState.asStateFlow()
+    internal val state = mutableState.asStateFlow()
     private var search: Job? = null
     private var selection: Job? = null
     private var catalogQuery = initialQuery
@@ -129,7 +131,7 @@ class LibraryViewModel(
                 }
                 mutableState.value = results
             } catch (_: android.database.SQLException) {
-                mutableState.update { it.copy(loading = false, error = "Bibliothèque indisponible") }
+                mutableState.update { it.copy(loading = false, error = UiText.Res(R.string.library_unavailable)) }
             }
         }
     }
@@ -145,7 +147,7 @@ class LibraryViewModel(
                     openDraft(material.slug, packages.singleOrNull()?.slug)
                 }
             } catch (_: android.database.SQLException) {
-                mutableState.update { it.copy(error = "Conditionnements indisponibles") }
+                mutableState.update { it.copy(error = UiText.Res(R.string.library_packages_unavailable)) }
             }
         }
     }

@@ -16,8 +16,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 
 @Composable
@@ -39,6 +41,6 @@ internal fun DashedAddButton(label: String, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text("+ $label", color = SpoolTagTheme.colors.accentText, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.common_add_action, label), color = SpoolTagTheme.colors.accentText, style = MaterialTheme.typography.labelLarge)
     }
 }

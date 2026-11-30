@@ -18,10 +18,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.LastSpool
 import io.github.ziggornif.spooltag.ui.brand.SpooltagLogo
 import io.github.ziggornif.spooltag.ui.components.PhoneRingsIllustration
@@ -30,12 +32,12 @@ import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.currentUiLocale
+import io.github.ziggornif.spooltag.ui.draft.dateFormat
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,6 +48,8 @@ internal fun HomeScreen(
     modifier: Modifier = Modifier,
     navigate: (String) -> Unit,
 ) {
+    val settingsDescription = stringResource(R.string.settings_title)
+    val libraryDescription = stringResource(R.string.home_open_library)
     var query by rememberSaveable { mutableStateOf("") }
     val openLibrary = {
         val trimmed = query.trim()
@@ -60,7 +64,7 @@ internal fun HomeScreen(
                 actions = {
                     IconButton(
                         onClick = { navigate("settings") },
-                        modifier = Modifier.semantics { contentDescription = "Réglages" },
+                        modifier = Modifier.semantics { contentDescription = settingsDescription },
                     ) { SettingsIcon() }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
@@ -75,23 +79,23 @@ internal fun HomeScreen(
             Surface(modifier = Modifier.testTag("homeScanHero"), shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PhoneRingsIllustration(Modifier.align(Alignment.CenterHorizontally))
-                    Text("Scanner une bobine", style = MaterialTheme.typography.headlineLarge)
+                    Text(stringResource(R.string.home_scan_spool), style = MaterialTheme.typography.headlineLarge)
                     Text(
-                        "Approche le téléphone de la bobine",
+                        stringResource(R.string.scan_hold_against_spool),
                         color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    PillButton("Scanner", Modifier.fillMaxWidth()) { navigate("scan/read") }
+                    PillButton(stringResource(R.string.home_scan), Modifier.fillMaxWidth()) { navigate("scan/read") }
                 }
             }
             Surface(shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Écrire une nouvelle bobine", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.home_write_spool), style = MaterialTheme.typography.titleLarge)
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Rechercher un filament") },
+                        label = { Text(stringResource(R.string.home_search)) },
                         shape = MaterialTheme.shapes.small,
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -103,20 +107,20 @@ internal fun HomeScreen(
                         keyboardActions = KeyboardActions(onSearch = { openLibrary() }),
                         trailingIcon = {
                             IconButton(onClick = openLibrary, modifier = Modifier.semantics {
-                                contentDescription = "Ouvrir la bibliothèque"
+                                contentDescription = libraryDescription
                             }) { SearchIcon() }
                         },
                     )
                 }
             }
             if (lastSpool != null) {
-                Text("Dernière bobine lue", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.home_last_spool), style = MaterialTheme.typography.labelSmall)
                 LastSpoolRow(lastSpool) { navigate("scan/read") }
             }
             snapshotDate?.let {
-                val date = DateTimeFormatter.ofPattern("dd/MM/uuuu").withZone(ZoneId.systemDefault()).format(it)
+                val date = dateFormat(currentUiLocale(), ZoneId.systemDefault()).format(it)
                 Text(
-                    "Données du $date",
+                    stringResource(R.string.common_snapshot_date, date),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
@@ -140,12 +144,12 @@ private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
         ) {
             SpoolSwatch(color, 48.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(spool.materialName ?: "Bobine sans nom", style = MaterialTheme.typography.titleMedium)
+                Text(spool.materialName ?: stringResource(R.string.home_unnamed_spool), style = MaterialTheme.typography.titleMedium)
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val remaining = spool.remainingGrams
                 val total = spool.totalGrams
                 if (remaining != null && total != null && total > 0) {
-                    Text("${formatNumber(remaining, locale).withUnit("g")} restants", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.home_remaining, formatNumber(remaining, locale).withUnit("g")), style = MaterialTheme.typography.bodyMedium)
                     ProgressBar(
                         progress = { (remaining / total).coerceIn(0.0, 1.0).toFloat() },
                     )
@@ -155,10 +159,11 @@ private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
     }
 }
 
+@Composable
 private fun relativeTime(readAtMillis: Long, locale: Locale): String {
     val minutes = (System.currentTimeMillis() - readAtMillis).coerceAtLeast(0) / 60_000
     val (amount, unit) = when {
-        minutes == 0L -> return if (locale.language == "fr") "À l’instant" else "Just now"
+        minutes == 0L -> return stringResource(R.string.home_just_now)
         minutes < 60 -> minutes to RelativeDateTimeFormatter.RelativeUnit.MINUTES
         minutes < 1_440 -> minutes / 60 to RelativeDateTimeFormatter.RelativeUnit.HOURS
         minutes < 43_200 -> minutes / 1_440 to RelativeDateTimeFormatter.RelativeUnit.DAYS

@@ -10,10 +10,11 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR")
 class DraftViewModelTest : SnapshotFixture() {
     @Test fun invalidFieldBlocksWriteUntilReset() {
         val spec = SpecConfig.bundled()
@@ -34,6 +35,6 @@ class DraftViewModelTest : SnapshotFixture() {
         val model = DraftViewModel(loadDraft(repository, spec, ASA, null), spec)
         model.set("max_print_temperature", FieldValue.IntV(210))
         assertFalse(model.review.value.canWrite)
-        assertTrue("Température buse min (250) doit être ≤ Température buse max (210)" in model.review.value.problems)
+        assertTrue("Température buse min (250) doit être ≤ Température buse max (210)" in model.review.value.issues.map { it.message.asString(RuntimeEnvironment.getApplication()) })
     }
 }

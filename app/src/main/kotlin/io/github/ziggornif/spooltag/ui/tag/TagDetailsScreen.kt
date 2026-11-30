@@ -15,12 +15,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.nfc.Protection
@@ -28,18 +30,17 @@ import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.opt.spec.FieldSet
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
-import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.PillButton
+import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.StatTile
 import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.displayWithUnit
-import io.github.ziggornif.spooltag.ui.draft.fieldLabel
+import io.github.ziggornif.spooltag.ui.draft.fieldName
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
-import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.draft.isPresent
-import io.github.ziggornif.spooltag.ui.nfc.UNKNOWN_PROTECTION_MESSAGE
+import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.util.Locale
 import kotlin.math.PI
@@ -48,6 +49,7 @@ import kotlin.math.roundToLong
 @Composable
 internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -> Unit, onReuse: () -> Unit) {
     val locale = currentUiLocale()
+    val resources = LocalResources.current
     val record = checkNotNull(content.record)
     val main = record.readMain()
     val aux = record.readAux()
@@ -68,10 +70,10 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
                 TagSwatch(values["primary_color"], 64, Modifier.testTag("tag-primary-swatch"))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text((values["material_name"] as? FieldValue.Str)?.value.orEmpty()
-                        .ifBlank { "Bobine scannée" }, style = MaterialTheme.typography.headlineLarge)
+                        .ifBlank { stringResource(R.string.tag_scanned_spool) }, style = MaterialTheme.typography.headlineLarge)
                     val identity = listOfNotNull(
                         (values["brand_name"] as? FieldValue.Str)?.value,
-                        values["material_type"]?.let { spec.main.byName("material_type")?.displayWithUnit(it, locale) },
+                        values["material_type"]?.let { spec.main.byName("material_type")?.displayWithUnit(it, locale, resources) },
                     ).filter { it.isNotBlank() }.joinToString(" · ")
                     if (identity.isNotEmpty()) Text(identity, color = colors.onSurfaceVariant)
                 }
@@ -85,28 +87,28 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
         TagCard {
             if (remaining != null) {
                 Text(formatNumber(remaining, locale).withUnit("g"), style = MaterialTheme.typography.displaySmall)
-                Text("restants sur ${formatNumber(total, locale).withUnit("g")}", color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.tag_remaining_of, formatNumber(total, locale).withUnit("g")), color = colors.onSurfaceVariant)
                 if (total > 0) {
                     ProgressBar(progress = { (remaining / total).toFloat().coerceIn(0f, 1f) })
                 }
                 estimatedMeters(values, remaining)?.let {
-                    Text("Environ ${formatNumber(it, locale).withUnit("m")} de filament", color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.tag_estimated_length, formatNumber(it, locale).withUnit("m")), color = colors.onSurfaceVariant)
                 }
             }
-            if (main.corrupt) Text("Les données du matériau sont illisibles.")
-            if (aux == null) Text("Ce tag n’a pas de zone auxiliaire")
-            if (aux?.corrupt == true) Text("Les données de suivi sont illisibles.")
-            PillButton("Mettre à jour le poids", Modifier.fillMaxWidth(), aux != null && !aux.corrupt, onAux)
+            if (main.corrupt) Text(stringResource(R.string.tag_material_unreadable))
+            if (aux == null) Text(stringResource(R.string.tag_no_tracking))
+            if (aux?.corrupt == true) Text(stringResource(R.string.tag_tracking_unreadable))
+            PillButton(stringResource(R.string.tag_update_weight), Modifier.fillMaxWidth(), aux != null && !aux.corrupt, onAux)
         }
 
         val stats = listOfNotNull(
-            temperatureRange(values, "print", locale)?.let { "Buse" to it },
-            temperatureRange(values, "bed", locale)?.let { "Plateau" to it },
+            temperatureRange(values, "print", locale)?.let { stringResource(R.string.field_nozzle) to it },
+            temperatureRange(values, "bed", locale)?.let { stringResource(R.string.field_bed) to it },
             values["manufactured_date"]?.let { value ->
-                spec.main.byName("manufactured_date")?.let { "Fabriquée le" to it.displayWithUnit(value, locale) }
+                spec.main.byName("manufactured_date")?.let { stringResource(R.string.tag_manufactured_on) to it.displayWithUnit(value, locale, resources) }
             },
             values["density"]?.let { value ->
-                spec.main.byName("density")?.let { fieldLabel("density").name to it.displayWithUnit(value, locale) }
+                spec.main.byName("density")?.let { fieldName("density") to it.displayWithUnit(value, locale, resources) }
             },
         )
         for (pair in stats.chunked(2)) {
@@ -118,23 +120,23 @@ internal fun TagDetailsScreen(content: TagContent, spec: SpecConfig, onAux: () -
 
         when (content.protection) {
             Protection.IRREVERSIBLE -> Text(stringResource(R.string.error_irreversible), color = colors.onSurfaceVariant)
-            Protection.UNKNOWN -> Text(UNKNOWN_PROTECTION_MESSAGE, color = colors.onSurfaceVariant)
-            else -> TagAction("Réutiliser pour un autre filament", onReuse)
+            Protection.UNKNOWN -> Text(stringResource(R.string.scan_unknown_protection), color = colors.onSurfaceVariant)
+            else -> TagAction(stringResource(R.string.tag_reuse), onReuse)
         }
-        TagAction("Toutes les données du tag", { expanded = !expanded }, expanded)
+        TagAction(stringResource(R.string.tag_all_data), { expanded = !expanded }, expanded)
         if (expanded) {
             TagCard {
-                Text("Matériau", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.tag_material), style = MaterialTheme.typography.titleMedium)
                 TagFields(values, spec.main)
                 if (aux != null && !aux.corrupt) {
-                    Text("Suivi de la bobine", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.tag_tracking), style = MaterialTheme.typography.titleMedium)
                     if (aux.section.values.values.none { it.isPresent() } && aux.section.unknown.isEmpty()) {
-                        Text("Aucune donnée de suivi")
+                        Text(stringResource(R.string.tag_no_tracking_data))
                     } else {
                         TagFields(aux.section.values, spec.aux)
                     }
                 }
-                Text(if (unknown == 1) "1 champ inconnu conservé" else "${formatNumber(unknown, locale)} champs inconnus conservés",
+                Text(pluralStringResource(R.plurals.tag_unknown_fields, unknown, formatNumber(unknown, locale)),
                     color = colors.onSurfaceVariant)
             }
         }
@@ -150,8 +152,9 @@ private fun TagCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun TagAction(title: String, onClick: () -> Unit, expanded: Boolean? = null) {
+    val description = stringResource(if (expanded == true) R.string.tag_expanded else R.string.tag_collapsed)
     val modifier = if (expanded == null) Modifier else Modifier.semantics {
-        stateDescription = if (expanded) "Développé" else "Réduit"
+        stateDescription = description
     }
     Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large) {
         Row(
@@ -214,12 +217,13 @@ private fun TagActionIcon(reuse: Boolean) {
 @Composable
 private fun TagFields(values: Map<String, FieldValue>, fields: FieldSet) {
     val locale = currentUiLocale()
+    val resources = LocalResources.current
     for ((name, value) in values) {
         if (!value.isPresent()) continue
         val field = fields.byName(name) ?: continue
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (value is FieldValue.Rgba) TagSwatch(value, 24)
-            Text("${fieldLabel(name).name} · ${field.displayWithUnit(value, locale)}")
+            Text(stringResource(R.string.field_value_row, fieldName(name), field.displayWithUnit(value, locale, resources)))
         }
     }
 }
@@ -230,11 +234,12 @@ private fun TagSwatch(value: FieldValue?, size: Int, modifier: Modifier = Modifi
     SpoolSwatch(color, size.dp, modifier)
 }
 
-internal fun protectionBadge(protection: Protection): String = when (protection) {
-    Protection.NONE -> "Réutilisable"
-    Protection.PROTECT_PAGE_UNLOCKABLE -> "Protégé par mot de passe"
-    Protection.IRREVERSIBLE -> "Verrouillé"
-    Protection.UNKNOWN -> "Protection inconnue"
+@Composable
+private fun protectionBadge(protection: Protection): String = when (protection) {
+    Protection.NONE -> stringResource(R.string.tag_reusable)
+    Protection.PROTECT_PAGE_UNLOCKABLE -> stringResource(R.string.tag_password_protected)
+    Protection.IRREVERSIBLE -> stringResource(R.string.tag_locked)
+    Protection.UNKNOWN -> stringResource(R.string.tag_unknown_protection)
 }
 
 private fun temperatureRange(main: Map<String, FieldValue>, kind: String, locale: Locale): String? =

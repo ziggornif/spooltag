@@ -4,14 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,21 +21,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.BuildConfig
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.SnapshotInfo
 import io.github.ziggornif.spooltag.data.SyncOutcome
+import io.github.ziggornif.spooltag.ui.UiText
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.currentUiLocale
-import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
-import kotlinx.coroutines.launch
+import io.github.ziggornif.spooltag.ui.draft.dateFormat
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
+import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
@@ -52,37 +57,37 @@ internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
         SettingsCard {
             val info = state.info
             Text(
-                info?.let { snapshotDateLabel(it) } ?: "Base de matériaux",
+                info?.let { snapshotDateLabel(it, locale).asString() } ?: stringResource(R.string.settings_library),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (info != null) Text("${formatNumber(info.materialCount, locale)} matériaux", color = secondary)
+            if (info != null) Text(pluralStringResource(R.plurals.settings_material_count, info.materialCount, formatNumber(info.materialCount, locale)), color = secondary)
             val (message, detail) = syncStatus(state.outcome)
-            Text(message, color = secondary)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = secondary) }
+            Text(message.asString(), color = secondary)
+            detail?.let { Text(it.asString(), style = MaterialTheme.typography.bodySmall, color = secondary) }
             state.attemptedAt?.let {
-                Text(lastAttemptLabel(it), style = MaterialTheme.typography.bodySmall, color = secondary)
+                Text(lastAttemptLabel(it, locale).asString(), style = MaterialTheme.typography.bodySmall, color = secondary)
             }
             PillButton(
-                if (state.refreshing) "Actualisation…" else "Rafraîchir la base",
+                if (state.refreshing) stringResource(R.string.settings_refreshing) else stringResource(R.string.settings_refresh),
                 Modifier.fillMaxWidth(),
                 enabled = info != null && !state.refreshing,
             ) { scope.launch { model.refresh() } }
         }
         val actions = ButtonDefaults.textButtonColors(contentColor = SpoolTagTheme.colors.accentText)
         SettingsCard {
-            Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}",
+            Text(stringResource(R.string.settings_version, stringResource(R.string.app_name), BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.titleMedium)
-            Text("Licences — SpoolTag : MIT · Space Grotesk et Inter : SIL OFL 1.1", color = secondary)
+            Text(stringResource(R.string.settings_licenses), color = secondary)
             TextButton(
                 onClick = { uriHandler.openUri("https://github.com/ziggornif/spooltag") },
                 modifier = Modifier.heightIn(min = 48.dp),
                 colors = actions,
-            ) { Text("Dépôt GitHub") }
+            ) { Text(stringResource(R.string.settings_github)) }
         }
         if (BuildConfig.DEBUG) {
             SettingsCard {
                 TextButton(onClick = onRawRead, modifier = Modifier.heightIn(min = 48.dp), colors = actions) {
-                    Text("Lecture brute (debug)")
+                    Text(stringResource(R.string.settings_debug_read))
                 }
             }
         }
@@ -96,31 +101,33 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-internal data class SyncStatus(val message: String, val detail: String? = null)
+internal data class SyncStatus(val message: UiText, val detail: UiText? = null)
 
 internal fun syncStatus(outcome: SyncOutcome?): SyncStatus = when (outcome) {
-    null -> SyncStatus("Aucune synchronisation")
-    SyncOutcome.Updated -> SyncStatus("Base mise à jour")
-    SyncOutcome.UpToDate -> SyncStatus("Base déjà à jour")
-    SyncOutcome.Incompatible -> SyncStatus("Une nouvelle version de l’application est nécessaire pour cette base")
+    null -> SyncStatus(UiText.Res(R.string.settings_no_sync))
+    SyncOutcome.Updated -> SyncStatus(UiText.Res(R.string.settings_updated))
+    SyncOutcome.UpToDate -> SyncStatus(UiText.Res(R.string.settings_up_to_date))
+    SyncOutcome.Incompatible -> SyncStatus(UiText.Res(R.string.settings_incompatible))
     is SyncOutcome.Failed -> SyncStatus(
-        "Base en ligne indisponible pour le moment. La base embarquée reste utilisée.",
-        outcome.reason.takeIf { it.isNotBlank() }?.let { "Détail : $it" },
+        UiText.Res(R.string.settings_sync_failed),
+        outcome.reason.takeIf { it.isNotBlank() }?.let { UiText.Res(R.string.settings_sync_detail, it) },
     )
 }
 
-internal fun snapshotDateLabel(info: SnapshotInfo, zone: ZoneId = ZoneId.systemDefault()): String {
-    val date = DateTimeFormatter.ofPattern("dd/MM/uuuu").withZone(zone).format(info.lastModified)
-    return "Données du $date"
+internal fun snapshotDateLabel(info: SnapshotInfo, locale: Locale, zone: ZoneId = ZoneId.systemDefault()): UiText {
+    val date = dateFormat(locale, zone).format(info.lastModified)
+    return UiText.Res(R.string.common_snapshot_date, date)
 }
 
 internal fun lastAttemptLabel(
     instant: Instant,
+    locale: Locale,
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
-): String {
+): UiText {
     val attempt = instant.atZone(zone)
-    val pattern = if (attempt.toLocalDate() == today) "HH:mm" else "dd/MM/uuuu HH:mm"
-    val date = attempt.format(DateTimeFormatter.ofPattern(pattern))
-    return if (attempt.toLocalDate() == today) "Dernière tentative : aujourd’hui $date" else "Dernière tentative : $date"
+    val time = attempt.format(if (locale.language == "fr") DateTimeFormatter.ofPattern("HH:mm")
+        else DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    if (attempt.toLocalDate() == today) return UiText.Res(R.string.settings_attempt_today, time)
+    return UiText.Res(R.string.settings_attempt_date, dateFormat(locale, zone).format(instant), time)
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +37,7 @@ internal fun ScanIllustration(
     progress: Float?,
     modifier: Modifier = Modifier,
     animateWaiting: Boolean = true,
-    contentDescription: String? = "SpoolTag",
+    contentDescription: String? = stringResource(R.string.app_name),
 ) {
     val colors = MaterialTheme.colorScheme
     val fraction = progress?.coerceIn(0f, 1f) ?: 0f

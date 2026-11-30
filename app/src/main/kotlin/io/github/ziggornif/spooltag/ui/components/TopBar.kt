@@ -13,9 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +32,7 @@ internal fun TopBar(
         title = { Text(title) },
         navigationIcon = {
             if (onBack != null) {
-                val description = if (close) "Fermer" else "Retour"
+                val description = if (close) stringResource(R.string.common_close) else stringResource(R.string.common_back)
                 val ink = MaterialTheme.colorScheme.onSurface
                 IconButton(
                     onClick = onBack,

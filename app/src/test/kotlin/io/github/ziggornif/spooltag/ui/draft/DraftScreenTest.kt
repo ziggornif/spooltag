@@ -23,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -159,7 +160,7 @@ class DraftScreenTest {
             DraftSection.DATES to "Fabriquée le 03/05/2026",
         )
         for ((section, summary) in summaries) {
-            val row = hasText(section.title) and hasText(summary) and hasClickAction()
+            val row = hasText(RuntimeEnvironment.getApplication().getString(section.title)) and hasText(summary) and hasClickAction()
             compose.onNode(hasScrollAction()).performScrollToNode(row)
             compose.onNode(row).assertIsDisplayed().performClick()
             assertEquals(section, compose.runOnIdle { edited })

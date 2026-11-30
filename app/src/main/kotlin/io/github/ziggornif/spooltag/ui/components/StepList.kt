@@ -1,10 +1,10 @@
 package io.github.ziggornif.spooltag.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,9 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 
 internal enum class StepState { Done, Active, Pending }
@@ -27,9 +29,9 @@ internal fun StepList(steps: List<Step>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         steps.forEach { step ->
             val description = when (step.state) {
-                StepState.Done -> "Terminée"
-                StepState.Active -> "En cours"
-                StepState.Pending -> "En attente"
+                StepState.Done -> stringResource(R.string.scan_step_done)
+                StepState.Active -> stringResource(R.string.scan_step_active)
+                StepState.Pending -> stringResource(R.string.scan_step_pending)
             }
             val accent = SpoolTagTheme.colors.accentText
             val secondary = MaterialTheme.colorScheme.onSurfaceVariant

@@ -13,10 +13,10 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import io.github.ziggornif.spooltag.nfc.fake.FakeTags
+import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.nfc.WriteProgress
 import io.github.ziggornif.spooltag.nfc.WriteProgress.Phase
-import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.nfc.fake.FakeTags
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.AppTopBar
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w390dp-h844dp-mdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR-w390dp-h844dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScanScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

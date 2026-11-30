@@ -17,9 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -62,8 +64,7 @@ internal fun SectionRow(
                     ) {
                         Box(Modifier.size(6.dp).background(accent, CircleShape))
                         Text(
-                            if (modifiedCount == 1) "1 valeur modifiée"
-                            else "${formatNumber(modifiedCount, locale)} valeurs modifiées",
+                            pluralStringResource(R.plurals.draft_modified_count, modifiedCount, formatNumber(modifiedCount, locale)),
                             color = accent,
                             style = MaterialTheme.typography.bodySmall,
                         )

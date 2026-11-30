@@ -20,9 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.nfc.DiscoveredTag
 import io.github.ziggornif.spooltag.nfc.TagDiscoveryBus
 import io.github.ziggornif.spooltag.nfc.asDiscoveredTag
@@ -128,11 +130,11 @@ internal fun NfcAvailabilityBanner(availability: NfcAvailability) {
     val context = LocalContext.current
     when (availability) {
         NfcAvailability.ENABLED -> Unit
-        NfcAvailability.UNAVAILABLE -> Text("NFC indisponible sur cet appareil")
+        NfcAvailability.UNAVAILABLE -> Text(stringResource(R.string.scan_nfc_unavailable))
         NfcAvailability.OFF -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Le NFC est désactivé", Modifier.weight(1f))
+            Text(stringResource(R.string.scan_nfc_off), Modifier.weight(1f))
             TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }) {
-                Text("Réglages NFC")
+                Text(stringResource(R.string.scan_nfc_settings))
             }
         }
     }
