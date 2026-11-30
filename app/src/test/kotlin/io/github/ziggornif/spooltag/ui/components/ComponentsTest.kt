@@ -71,6 +71,13 @@ class ComponentsTest {
         compose.onNodeWithText("158", substring = true).assertDoesNotExist()
     }
 
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun fillMeterLabelUsesEnglishPercentSpacing() {
+        compose.setContent { SpoolTagTheme { FillMeter(158, 206) } }
+        compose.onNodeWithText("Tag 77% full").assertIsDisplayed()
+    }
+
     @Test fun noProgressBarHasStopIndicator() {
         var track = Color.Unspecified
         var indicator = Color.Unspecified

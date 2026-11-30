@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
-import io.github.ziggornif.spooltag.ui.draft.withUnit
 import kotlin.math.roundToInt
 
 @Composable
@@ -26,7 +25,7 @@ internal fun FillMeter(used: Int, capacity: Int) {
     val percent = (fraction * 100).roundToInt()
     val bytes = pluralStringResource(R.plurals.draft_tag_bytes, used,
         formatNumber(used, locale), formatNumber(capacity, locale))
-    val label = stringResource(R.string.draft_tag_fill, formatNumber(percent, locale).withUnit("%"))
+    val label = stringResource(R.string.draft_tag_fill, formatNumber(percent, locale))
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

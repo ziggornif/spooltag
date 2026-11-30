@@ -55,7 +55,7 @@
         <item quantity="one">%1$s byte out of %2$s</item>
         <item quantity="other">%1$s bytes out of %2$s</item>
     </plurals>
-    <string name="draft_tag_fill">Tag %1$s full</string>
+    <string name="draft_tag_fill">Tag %1$s%% full</string>
     <string name="draft_td_summary">TD %1$s</string>
     <string name="draft_too_large">Remove some fields to fit the data on the tag</string>
     <string name="draft_unavailable">Draft unavailable</string>
@@ -415,7 +415,8 @@
     <string name="tag_reuse">Reuse for another filament</string>
     <string name="tag_scale_weight">Scale weight (g)</string>
     <string name="tag_scanned_spool">Scanned spool</string>
-    <string name="tag_tare_read">%1$s: %2$s, read from the tag</string>
+    <string name="tag_tare_read">Empty spool: %1$s (read from the tag)</string>
+    <string name="tag_tare_read_with_brand">%1$s empty spool: %2$s (read from the tag)</string>
     <string name="tag_tare_required">Enter the empty spool weight</string>
     <string name="tag_total_unknown">Total filament weight is unknown</string>
     <string name="tag_tracking">Spool tracking</string>

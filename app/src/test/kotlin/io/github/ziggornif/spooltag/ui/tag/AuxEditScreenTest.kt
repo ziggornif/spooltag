@@ -40,6 +40,30 @@ class AuxEditScreenTest {
         }
     }
 
+    @Test fun weighingShowsFrenchTareWithBrand() {
+        show()
+        compose.onNodeWithText("Bobine vide Prusament : 277\u00a0g, lue sur le tag").assertIsDisplayed()
+    }
+
+    @Test fun weighingShowsFrenchTareWithoutBrand() {
+        show(spoolWithBlankBrand())
+        compose.onNodeWithText("Bobine vide : 277\u00a0g, lue sur le tag").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h720dp")
+    fun weighingShowsEnglishTareWithBrand() {
+        show()
+        compose.onNodeWithText("Prusament empty spool: 277\u00a0g (read from the tag)").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h720dp")
+    fun weighingShowsEnglishTareWithoutBrand() {
+        show(spoolWithBlankBrand())
+        compose.onNodeWithText("Empty spool: 277\u00a0g (read from the tag)").assertIsDisplayed()
+    }
+
     @Test fun weighingWithoutEmptyWeightRequiresInput() {
         val content = realSpoolSession(spec).read()
         val record = checkNotNull(content.record)
@@ -83,6 +107,14 @@ class AuxEditScreenTest {
         compose.onNodeWithText("Écrire sur le tag").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithText("+ Ajouter la date et le prix d’achat").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Écrire sur le tag").assertIsDisplayed()
+    }
+
+    private fun spoolWithBlankBrand(): TagContent {
+        val content = realSpoolSession(spec).read()
+        val record = checkNotNull(content.record)
+        val main = record.readMain().section
+        val values = main.values + ("brand_name" to FieldValue.Str(" "))
+        return content.copy(record = record.withMain(main.copy(values = values)))
     }
 
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))

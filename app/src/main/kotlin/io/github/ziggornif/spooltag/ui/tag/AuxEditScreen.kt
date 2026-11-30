@@ -61,7 +61,6 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
     val total = totalWeight(main)?.takeIf { it.isFinite() && it >= 0 }
     val knownTare = weight(main["empty_container_weight"])?.takeIf { it.isFinite() && it > 0 }
     val brand = (main["brand_name"] as? FieldValue.Str)?.value.orEmpty()
-    val emptySpool = listOf(stringResource(R.string.tag_empty_spool), brand).filter { it.isNotBlank() }.joinToString(" ")
     val originalConsumed = weight(original["consumed_weight"])
     var mode by remember(content) { mutableStateOf(WeightMode.WEIGH) }
     var weightInput by remember(content) { mutableStateOf<String?>(null) }
@@ -125,9 +124,16 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 enabled = total != null || mode == WeightMode.CONSUMED) { weightInput = it }
             if (mode == WeightMode.WEIGH) {
                 if (knownTare != null) {
-                    Text(stringResource(R.string.tag_tare_read, emptySpool, formatNumber(knownTare, locale).withUnit("g")),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val tare = formatNumber(knownTare, locale).withUnit("g")
+                    val label = if (brand.isBlank()) {
+                        stringResource(R.string.tag_tare_read, tare)
+                    } else {
+                        stringResource(R.string.tag_tare_read_with_brand, brand, tare)
+                    }
+                    Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
+                    val emptySpool = listOf(stringResource(R.string.tag_empty_spool), brand)
+                        .filter { it.isNotBlank() }.joinToString(" ")
                     AuxTextField(stringResource(R.string.field_label_with_unit, emptySpool, "g"), tareInput,
                         stringResource(R.string.tag_tare_required).takeIf { tareError }, KeyboardType.Decimal) {
                         tareInput = it

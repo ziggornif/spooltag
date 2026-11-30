@@ -58,7 +58,7 @@
         <item quantity="many">%1$s octets sur %2$s</item>
         <item quantity="other">%1$s octets sur %2$s</item>
     </plurals>
-    <string name="draft_tag_fill">Tag rempli à %1$s</string>
+    <string name="draft_tag_fill">Tag rempli à %1$s\u00a0%%</string>
     <string name="draft_td_summary">TD %1$s</string>
     <string name="draft_too_large">Trop de données pour le tag : retire des champs</string>
     <string name="draft_unavailable">Brouillon indisponible</string>
@@ -430,7 +430,8 @@
     <string name="tag_reuse">Réutiliser pour un autre filament</string>
     <string name="tag_scale_weight">Poids sur la balance (g)</string>
     <string name="tag_scanned_spool">Bobine scannée</string>
-    <string name="tag_tare_read">%1$s : %2$s, lue sur le tag</string>
+    <string name="tag_tare_read">Bobine vide : %1$s, lue sur le tag</string>
+    <string name="tag_tare_read_with_brand">Bobine vide %1$s : %2$s, lue sur le tag</string>
     <string name="tag_tare_required">Saisis le poids de la bobine vide</string>
     <string name="tag_total_unknown">Le poids total du filament est inconnu</string>
     <string name="tag_tracking">Suivi de la bobine</string>
