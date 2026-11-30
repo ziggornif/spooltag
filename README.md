@@ -16,7 +16,7 @@ More in [Screenshots](#screenshots).
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/ziggornif/spooltag/releases/latest) and open it on your phone (allow installs from that app when Android asks). Requires Android 10 or later and a phone with NFC. The interface is in French.
+Download the APK from the [latest release](https://github.com/ziggornif/spooltag/releases/latest) and open it on your phone (allow installs from that app when Android asks). Requires Android 10 or later and a phone with NFC. The interface is in English and French (it follows the phone's language).
 
 **Status:** reading and weight tracking are verified on a real Prusament tag with a Fairphone 6; checks with a Prusa Core One+ are in progress ([acceptance checklist](docs/acceptance.md)).
 
