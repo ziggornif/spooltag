@@ -18,6 +18,7 @@ import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.ui.components.*
 import io.github.ziggornif.spooltag.ui.currentUiLocale
+import io.github.ziggornif.spooltag.ui.draftTemplateLabel
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.util.Locale
 
@@ -34,6 +35,7 @@ fun DraftScreen(
     val values = review.draft.current.values
     val deviations = remember(review.draft) { review.draft.deviations() }
     fun display(name: String, withUnit: Boolean = true): String? {
+        resources.draftTemplateLabel(review.draft, name)?.let { return it }
         val value = values[name]?.takeIf { it.isPresent() } ?: return null
         val field = viewModel.config.main.byName(name) ?: return null
         return (if (withUnit) field.displayWithUnit(value, locale, resources) else field.display(value, locale, resources)).takeIf(String::isNotBlank)

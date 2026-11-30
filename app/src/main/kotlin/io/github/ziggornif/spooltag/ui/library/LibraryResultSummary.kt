@@ -18,13 +18,13 @@ data class LibraryResultSummary(
     val maxTemperature: Double?,
     val weight: Double?,
 ) {
-    internal fun display(locale: Locale): String {
+    internal fun display(locale: Locale, brandLabel: String? = null): String {
         val temperature = if (minTemperature != null && maxTemperature != null) {
             "${formatNumber(minTemperature, locale)}–${formatNumber(maxTemperature, locale)}"
                 .withUnit(fieldUnit(MAX_TEMPERATURE))
         } else null
         val formattedWeight = weight?.let { formatNumber(it, locale).withUnit(fieldUnit(WEIGHT)) }
-        return listOfNotNull(brand, temperature, formattedWeight).joinToString(" · ")
+        return listOfNotNull(brandLabel ?: brand, temperature, formattedWeight).joinToString(" · ")
     }
 }
 

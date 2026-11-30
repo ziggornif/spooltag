@@ -35,6 +35,8 @@ import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.TopBar
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
 import io.github.ziggornif.spooltag.ui.currentUiLocale
+import io.github.ziggornif.spooltag.ui.genericBrandLabel
+import io.github.ziggornif.spooltag.ui.genericMaterialLabel
 import io.github.ziggornif.spooltag.ui.draft.enumText
 import io.github.ziggornif.spooltag.ui.draft.fieldUnit
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -51,6 +53,7 @@ fun LibraryScreen(
     openDraft: (String, String?) -> Unit,
 ) {
     val locale = currentUiLocale()
+    val resources = LocalResources.current
     val clearSearchDescription = stringResource(R.string.library_clear_search)
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.manual) { viewModel.manualEntry(false) }
@@ -94,7 +97,7 @@ fun LibraryScreen(
                     }
                     items(state.brands, key = { it.slug }) { brand ->
                         val selected = state.brandSlug == brand.slug
-                        BrandChip(brand.name, selected) { viewModel.filter(if (selected) null else brand.slug) }
+                        BrandChip(resources.genericBrandLabel(brand.slug) ?: brand.name, selected) { viewModel.filter(if (selected) null else brand.slug) }
                     }
                 }
             }
@@ -122,7 +125,7 @@ fun LibraryScreen(
                         item { Text(stringResource(R.string.library_no_materials), color = colors.onSurfaceVariant) }
                     }
                     items(state.materials, key = { it.slug }) { material ->
-                        ResultCard(material, state.summaries[material.slug]?.display(locale).orEmpty()) {
+                        ResultCard(material, state.summaries[material.slug]?.display(locale, resources.genericBrandLabel(material.brandSlug)).orEmpty()) {
                             viewModel.select(material, openDraft)
                         }
                     }
@@ -193,7 +196,7 @@ private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Un
         ) {
             SpoolSwatch(swatch, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(material.displayName, style = MaterialTheme.typography.titleSmall)
+                Text(resources.genericMaterialLabel(material.slug) ?: material.displayName, style = MaterialTheme.typography.titleSmall)
                 if (summary.isNotBlank()) {
                     Text(summary, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }

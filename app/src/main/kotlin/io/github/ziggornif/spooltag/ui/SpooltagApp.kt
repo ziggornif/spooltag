@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.ziggornif.spooltag.BuildConfig
 import io.github.ziggornif.spooltag.R
+import io.github.ziggornif.spooltag.data.GENERIC_MATERIAL_PREFIX
 import io.github.ziggornif.spooltag.SpooltagApplication
 import io.github.ziggornif.spooltag.data.SnapshotSync
 import io.github.ziggornif.spooltag.draft.DraftSection
@@ -145,7 +147,7 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                                         DraftViewModel(
                                             result.draft,
                                             container.spec,
-                                            manual = material.startsWith("spooltag-generic-"),
+                                            manual = material.startsWith(GENERIC_MATERIAL_PREFIX),
                                         )
                                     }
                                     if (editingSection) {
@@ -212,6 +214,9 @@ internal fun SpooltagApp(reader: NfcReaderController) {
                                 material = if (operation == TagOperation.AUX) {
                                     tagFlow.details?.record?.readMain()?.section
                                 } else input,
+                                materialLabel = if (operation == TagOperation.WRITE || operation == TagOperation.REUSE) {
+                                    draft?.let { LocalResources.current.draftTemplateLabel(it, "material_name") }
+                                } else null,
                                 onCancel = { nav.navigateUp() },
                             )
                         }

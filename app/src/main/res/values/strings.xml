@@ -269,6 +269,8 @@
     <string name="library_choose_package">Choose a package</string>
     <string name="library_clear_search">Clear search</string>
     <string name="library_manual">Manual entry</string>
+    <string name="library_generic_brand">Generic</string>
+    <string name="library_generic_material">Generic %1$s</string>
     <string name="library_missing_material">Missing from the list?</string>
     <plurals name="library_more_results">
         <item quantity="one">%1$s+ result</item>
@@ -360,7 +362,7 @@
         <item quantity="one">%1$s material</item>
         <item quantity="other">%1$s materials</item>
     </plurals>
-    <string name="settings_no_sync">Sync has yet to run</string>
+    <string name="settings_no_sync">Not synced yet</string>
     <string name="settings_refresh">Refresh library</string>
     <string name="settings_refreshing">Refreshing…</string>
     <string name="settings_sync_detail">Details: %1$s</string>

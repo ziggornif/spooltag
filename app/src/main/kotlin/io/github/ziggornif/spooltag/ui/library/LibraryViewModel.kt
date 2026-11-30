@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.BrandRow
+import io.github.ziggornif.spooltag.data.GENERIC_BRAND_SLUG
+import io.github.ziggornif.spooltag.data.GENERIC_MATERIAL_PREFIX
 import io.github.ziggornif.spooltag.data.MaterialRepository
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.data.PackageRow
@@ -18,7 +20,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val GENERIC_BRAND = "spooltag-generic"
 private const val RESULT_LIMIT = 100
 internal val genericTypes = listOf("PLA", "PETG", "ASA")
 
@@ -98,7 +99,7 @@ class LibraryViewModel(
 
     fun selectGeneric(type: String, openDraft: (String, String?) -> Unit) {
         dismissPackages()
-        openDraft("$GENERIC_BRAND-${type.lowercase()}", null)
+        openDraft("$GENERIC_MATERIAL_PREFIX${type.lowercase()}", null)
     }
 
     private fun refresh(debounceMillis: Long = 0) {
@@ -113,7 +114,7 @@ class LibraryViewModel(
                     val allBrands = repository.brands("")
                     val matchingBrands = if (request.query.isBlank()) emptyList() else repository.brands(request.query)
                     val names = allBrands.associate { it.slug to it.name }
-                    val brand = if (request.showsStartingTemplates || request.manual) GENERIC_BRAND else request.brandSlug
+                    val brand = if (request.showsStartingTemplates || request.manual) GENERIC_BRAND_SLUG else request.brandSlug
                     // The repository sorts raw names, so the display order must be applied before the cap.
                     val matches = repository.materials(brand, request.query, Int.MAX_VALUE).sortedWith(materialNameOrder)
                     val materials = matches.take(RESULT_LIMIT)

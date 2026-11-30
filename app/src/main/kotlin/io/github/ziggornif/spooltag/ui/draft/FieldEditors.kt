@@ -37,6 +37,7 @@ import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.toSwatchColor
 import io.github.ziggornif.spooltag.ui.currentUiLocale
+import io.github.ziggornif.spooltag.ui.draftTemplateLabel
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -110,7 +111,8 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
         FieldType.TIMESTAMP -> TimestampEditor(value as? FieldValue.Timestamp, title) { viewModel.set(name, it) }
         else -> {
             val error = review.fieldErrors[name]
-            val text = review.inputs[name] ?: value?.let { field.display(it, locale, resources) }.orEmpty()
+            val text = review.inputs[name] ?: resources.draftTemplateLabel(review.draft, name)
+                ?: value?.let { field.display(it, locale, resources) }.orEmpty()
             val colors = MaterialTheme.colorScheme
             val accent = SpoolTagTheme.colors.accentText
             OutlinedTextField(

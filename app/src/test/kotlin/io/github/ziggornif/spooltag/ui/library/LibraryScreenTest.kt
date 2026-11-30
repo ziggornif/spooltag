@@ -12,7 +12,9 @@ import androidx.compose.ui.test.performScrollToNode
 import io.github.ziggornif.spooltag.data.MaterialRow
 import io.github.ziggornif.spooltag.data.PackageRow
 import io.github.ziggornif.spooltag.data.SnapshotFixture
+import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import io.github.ziggornif.spooltag.ui.draftTemplateLabel
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.util.Locale
@@ -30,6 +32,26 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR-w480dp-h800dp")
 class LibraryScreenTest : SnapshotFixture() {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "en-rUS-w480dp-h800dp")
+    fun genericNamesShowEnglishOnAnExistingSnapshot() {
+        val model = LibraryViewModel(repository, Dispatchers.Unconfined, initialQuery = "generic pla")
+        compose.setContent { SpoolTagTheme { LibraryScreen(model, onBack = {}) { _, _ -> } } }
+
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Generic PLA")).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Generic PLA").assertIsDisplayed()
+        compose.onNode(hasText("Generic") and hasClickAction()).assertIsDisplayed()
+
+        val draft = loadDraft(repository, SpecConfig.bundled(), "spooltag-generic-pla", null)
+        val resources = RuntimeEnvironment.getApplication().resources
+        assertEquals("Generic PLA", resources.draftTemplateLabel(draft, "material_name"))
+        assertEquals("Generic", resources.draftTemplateLabel(draft, "brand_name"))
+        assertEquals(FieldValue.Str("PLA générique"), draft.current.values["material_name"])
+        assertEquals(null, resources.draftTemplateLabel(
+            draft.set("material_name", FieldValue.Str("My PLA")), "material_name",
+        ))
+    }
 
     @Test fun packageLabelsShowEmptyWeight() {
         val material = MaterialRow(

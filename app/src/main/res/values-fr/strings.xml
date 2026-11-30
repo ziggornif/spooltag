@@ -274,6 +274,8 @@
     <string name="library_choose_package">Quel conditionnement ?</string>
     <string name="library_clear_search">Effacer la recherche</string>
     <string name="library_manual">Saisie manuelle</string>
+    <string name="library_generic_brand">Générique</string>
+    <string name="library_generic_material">%1$s générique</string>
     <string name="library_missing_material">Pas dans la liste ?</string>
     <plurals name="library_more_results">
         <item quantity="one">%1$s+ résultats</item>

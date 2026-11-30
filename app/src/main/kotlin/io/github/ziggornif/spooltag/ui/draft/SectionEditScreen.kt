@@ -17,6 +17,7 @@ import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.ui.components.DashedAddButton
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.TopBar
+import io.github.ziggornif.spooltag.ui.baselineTemplateLabel
 import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 
@@ -145,7 +146,8 @@ private fun SectionField(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FieldEditor(field, review, viewModel, null)
         if (name in modified) {
-            BaseHint(field.displayWithUnit(review.draft.baseline.values[name], locale, resources))
+            BaseHint(resources.baselineTemplateLabel(review.draft, name)
+                ?: field.displayWithUnit(review.draft.baseline.values[name], locale, resources))
         }
     }
 }

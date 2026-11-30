@@ -70,6 +70,7 @@ internal fun ScanScreen(
     onReadAgain: () -> Unit,
     onBusy: (Boolean) -> Unit,
     material: Section?,
+    materialLabel: String? = null,
     onCancel: () -> Unit,
 ) {
     val state by model.state.collectAsState()
@@ -149,7 +150,7 @@ internal fun ScanScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ScanMaterialPill(material)
+                ScanMaterialPill(material, materialLabel)
                 val fraction = if (completed) 1f else progress?.let {
                     it.written.toFloat() / it.total.coerceAtLeast(1)
                 }
@@ -223,9 +224,9 @@ private fun ScanOutlinedButton(label: String, enabled: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun ScanMaterialPill(material: Section?) {
+private fun ScanMaterialPill(material: Section?, label: String?) {
     val values = material?.values ?: return
-    val name = (values["material_name"] as? FieldValue.Str)?.value?.takeIf { it.isNotBlank() } ?: return
+    val name = label ?: (values["material_name"] as? FieldValue.Str)?.value?.takeIf { it.isNotBlank() } ?: return
     val color = (values["primary_color"] as? FieldValue.Rgba)?.toSwatchColor()
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(

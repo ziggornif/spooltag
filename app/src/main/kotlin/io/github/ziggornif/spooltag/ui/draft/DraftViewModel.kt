@@ -135,5 +135,5 @@ internal fun loadDraft(
     val brand = repository.brands("").firstOrNull { it.slug == material.brandSlug }
     val pkg = packageSlug?.let { slug -> repository.packages(materialSlug).first { it.slug == slug } }
     val baseline = DraftMapper.toSection(material, pkg, brand?.name.orEmpty(), config)
-    return TagDraft(baseline, baseline)
+    return TagDraft(baseline, baseline, sourceMaterialSlug = material.slug, sourceBrandSlug = material.brandSlug)
 }

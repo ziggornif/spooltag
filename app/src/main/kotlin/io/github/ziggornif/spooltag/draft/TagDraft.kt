@@ -8,7 +8,12 @@ import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 
-data class TagDraft(val baseline: Section, val current: Section) {
+data class TagDraft(
+    val baseline: Section,
+    val current: Section,
+    val sourceMaterialSlug: String? = null,
+    val sourceBrandSlug: String? = null,
+) {
     fun deviations(): Set<String> = (baseline.values.keys + current.values.keys).filterTo(mutableSetOf()) { name ->
         val base = baseline.values[name]
         val edited = current.values[name]

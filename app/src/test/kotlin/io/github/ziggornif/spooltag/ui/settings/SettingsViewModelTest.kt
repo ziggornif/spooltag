@@ -46,7 +46,7 @@ class SettingsViewModelTest {
         val englishDate = snapshotDateLabel(info, Locale.US, ZoneOffset.UTC)
         assertEquals("Données du 27/11/2026", frenchDate.asString(context))
         assertEquals("Data from Nov 27, 2026", englishDate.asString(english))
-        assertEquals("Sync has yet to run", syncStatus(null).message.asString(english))
+        assertEquals("Not synced yet", syncStatus(null).message.asString(english))
     }
 
     @Test fun syncFailedShowsFriendlyMessage() {

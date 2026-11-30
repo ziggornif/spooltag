@@ -25,6 +25,15 @@ class MaterialRepositoryTest : SnapshotFixture() {
         assertEquals("spooltag-generic", repository.brands("generique").single().slug)
     }
 
+    @Test fun genericAliasesFindTemplatesInTheExistingSnapshot() {
+        val expected = "spooltag-generic-pla"
+        for (alias in listOf("generic", "generique", "générique")) {
+            assertTrue(repository.brands(alias).any { it.slug == GENERIC_BRAND_SLUG })
+            assertTrue(repository.materials(null, alias).any { it.slug == expected })
+            assertTrue(repository.materials(GENERIC_BRAND_SLUG, "$alias PLA").any { it.slug == expected })
+        }
+    }
+
     @Test fun bundledAssetNotCopiedOnSecondStart() {
         var assetOpens = 0
         repeat(2) {

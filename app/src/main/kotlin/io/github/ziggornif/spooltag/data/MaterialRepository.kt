@@ -4,6 +4,9 @@ import android.database.Cursor
 import java.text.Normalizer
 import java.util.Locale
 
+internal const val GENERIC_BRAND_SLUG = "spooltag-generic"
+internal const val GENERIC_MATERIAL_PREFIX = "$GENERIC_BRAND_SLUG-"
+
 data class BrandRow(val slug: String, val uuid: String?, val name: String)
 
 data class MaterialRow(
@@ -33,10 +36,11 @@ class MaterialRepository(private val holder: DatabaseHolder) {
         return queryRows(
             """
             SELECT slug, uuid, name FROM brand
-            ORDER BY CASE WHEN slug = 'spooltag-generic' THEN 0 ELSE 1 END, name COLLATE NOCASE, slug
+            ORDER BY CASE WHEN slug = '$GENERIC_BRAND_SLUG' THEN 0 ELSE 1 END, name COLLATE NOCASE, slug
             """.trimIndent(),
         ) { BrandRow(getString(0), getString(1), getString(2)) }.filter { brand ->
-            val words = searchTokens(brand.name.folded())
+            val words = searchTokens(brand.name.folded()) +
+                if (brand.slug == GENERIC_BRAND_SLUG) listOf("generic", "generique") else emptyList()
             tokens.all { token -> words.any { it.startsWith(token) } }
         }
     }
@@ -49,8 +53,17 @@ class MaterialRepository(private val holder: DatabaseHolder) {
         val conditions = mutableListOf<String>()
         val args = mutableListOf<String>()
         if (tokens.isNotEmpty()) {
-            conditions += "m.rowid IN (SELECT rowid FROM material_fts WHERE material_fts MATCH ?)"
-            args += tokens.joinToString(" ") { "\"$it*\"" }
+            val match = "m.rowid IN (SELECT rowid FROM material_fts WHERE material_fts MATCH ?)"
+            val aliases = tokens.map { if (it.folded() == "generic") "generique" else it }
+            args += ftsPrefixQuery(tokens)
+            if (aliases != tokens) {
+                conditions += "($match OR (substr(m.slug, 1, ?) = ? AND $match))"
+                args += GENERIC_MATERIAL_PREFIX.length.toString()
+                args += GENERIC_MATERIAL_PREFIX
+                args += ftsPrefixQuery(aliases)
+            } else {
+                conditions += match
+            }
         }
         if (brandSlug != null) {
             conditions += "m.brand_slug = ?"
@@ -103,6 +116,7 @@ private fun Cursor.materialRow() = MaterialRow(
 )
 
 private val word = Regex("[\\p{L}\\p{N}\\p{Co}]+")
+private fun ftsPrefixQuery(tokens: List<String>): String = tokens.joinToString(" ") { "\"$it*\"" }
 private val combiningMark = Regex("\\p{M}+")
 private fun searchTokens(query: String): List<String> = word.findAll(query).map { it.value }.toList()
 private fun String.folded(): String =
