@@ -41,8 +41,8 @@ Irreversible and password-protected samples are still needed. Use a baseline **L
 
 ## Interface language
 
-- [x] With SpoolTag set to follow the system language, set the phone language to English and open the app, then switch the phone to French and reopen it. **Expected** — The interface appears in English and then in French. **Observed on 2026-11-30** (Fairphone 6, v0.2.0): English then French, installed over v0.1.x with local data kept.
-- [ ] On Android 13 or later, open **Settings → Apps → SpoolTag → Language** and change the app language. **Expected** — SpoolTag switches to the selected language while the phone keeps its current language.
+- [ ] With SpoolTag set to follow the system language, set the phone language to English and open the app, then switch the phone to French and reopen it. **Expected** — The interface appears in English and then in French.
+- [x] On Android 13 or later, open **Settings → Apps → SpoolTag → Language** and change the app language. **Expected** — SpoolTag switches to the selected language while the phone keeps its current language. **Observed on 2026-11-30** (Fairphone 6, v0.2.0): English then French, installed over v0.1.x with local data kept.
 
 ## Public repository
 
