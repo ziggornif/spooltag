@@ -15,6 +15,7 @@ import io.github.ziggornif.spooltag.data.PackageRow
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.draft.loadDraft
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,7 +43,7 @@ class LibraryScreenTest : SnapshotFixture() {
         val newer = spool("new", 1000, 277)
         val smaller = spool("small", 500, 186)
         val duplicate = newer.copy(slug = "duplicate", gtin = 456)
-        val options = packageOptions(PackageChoice(material, listOf(old, newer, duplicate, smaller)))
+        val options = packageOptions(PackageChoice(material, listOf(old, newer, duplicate, smaller)), Locale.FRANCE)
         assertEquals(listOf(smaller, newer, old), options.map { it.pkg })
         assertEquals(
             listOf(

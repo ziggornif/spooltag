@@ -162,8 +162,8 @@ private val enumLabels = mapOf(
     "ul_2904" to "UL 2904",
 )
 
-internal fun FieldDef.enumText(key: Int): String {
-    val specName = enumItems?.get(key) ?: return formatNumber(key)
+internal fun FieldDef.enumText(key: Int, locale: Locale): String {
+    val specName = enumItems?.get(key) ?: return formatNumber(key, locale)
     val label = if (name == "tags" || name == "certifications") enumLabels[specName] else null
     return label ?: specName.replace('_', ' ')
 }
@@ -174,29 +174,29 @@ internal fun FieldValue?.isPresent(): Boolean = when (this) {
     else -> true
 }
 
-private fun frenchNumberFormat() = DecimalFormat("#,##0.###", DecimalFormatSymbols(Locale.FRANCE).apply {
-    groupingSeparator = '\u202f'
+private fun numberFormat(locale: Locale) = DecimalFormat("#,##0.###", DecimalFormatSymbols(locale).apply {
+    if (locale.language == "fr") groupingSeparator = '\u202f'
 })
 
-internal fun formatNumber(value: Double): String =
-    if (value.isFinite()) frenchNumberFormat().format(BigDecimal(value).setScale(3, RoundingMode.HALF_EVEN))
+internal fun formatNumber(value: Double, locale: Locale): String =
+    if (value.isFinite()) numberFormat(locale).format(BigDecimal(value).setScale(3, RoundingMode.HALF_EVEN))
     else "—"
 
-internal fun formatNumber(value: Long): String = frenchNumberFormat().format(value)
+internal fun formatNumber(value: Long, locale: Locale): String = numberFormat(locale).format(value)
 
-internal fun formatNumber(value: Int): String = formatNumber(value.toLong())
+internal fun formatNumber(value: Int, locale: Locale): String = formatNumber(value.toLong(), locale)
 
-internal fun FieldDef.displayWithUnit(value: FieldValue?): String {
-    if (name == "drying_time" && value is FieldValue.IntV) return formatDuration(value.value)
-    return display(value).withUnit(fieldLabel(name).unit.takeIf { value != null })
+internal fun FieldDef.displayWithUnit(value: FieldValue?, locale: Locale): String {
+    if (name == "drying_time" && value is FieldValue.IntV) return formatDuration(value.value, locale)
+    return display(value, locale).withUnit(fieldLabel(name).unit.takeIf { value != null })
 }
 
-private fun formatDuration(minutes: Long): String {
+private fun formatDuration(minutes: Long, locale: Locale): String {
     val hours = minutes / 60
     val remainder = minutes % 60
-    if (hours <= 0) return formatNumber(minutes).withUnit("min")
-    val hourText = formatNumber(hours).withUnit("h")
-    return if (remainder == 0L) hourText else "$hourText\u00a0${formatNumber(remainder).withUnit("min")}"
+    if (hours <= 0) return formatNumber(minutes, locale).withUnit("min")
+    val hourText = formatNumber(hours, locale).withUnit("h")
+    return if (remainder == 0L) hourText else "$hourText\u00a0${formatNumber(remainder, locale).withUnit("min")}"
 }
 
 internal fun FieldValue.Rgba.displayHex(): String {

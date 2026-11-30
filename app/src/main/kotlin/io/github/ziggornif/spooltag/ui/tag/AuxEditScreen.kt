@@ -32,6 +32,7 @@ import io.github.ziggornif.spooltag.ui.components.DashedAddButton
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.SegmentedTabs
 import io.github.ziggornif.spooltag.ui.components.StatTile
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.TimestampEditor
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -39,6 +40,7 @@ import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.draft.parseField
 import io.github.ziggornif.spooltag.ui.nfc.auxPatch
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import java.util.Locale
 
 private enum class WeightMode(val label: String, val field: String) {
     WEIGH("Je la pèse", "Poids sur la balance (g)"),
@@ -48,6 +50,7 @@ private enum class WeightMode(val label: String, val field: String) {
 
 @Composable
 internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Section) -> Unit) {
+    val locale = currentUiLocale()
     val record = checkNotNull(content.record)
     val original = checkNotNull(record.readAux()).section.values
     val main = record.readMain().section.values
@@ -66,14 +69,14 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
         mutableStateOf(listOf("purchase_time", "purchase_price", "purchase_currency").any { it in original })
     }
 
-    val tare = knownTare ?: parseWeight(tareInput)?.takeIf { it > 0 }
+    val tare = knownTare ?: parseWeight(tareInput, locale)?.takeIf { it > 0 }
     val displayed = weightInput ?: when (mode) {
         WeightMode.WEIGH -> null
         WeightMode.REMAINING -> total?.minus(carriedConsumed ?: 0.0)
         WeightMode.CONSUMED -> carriedConsumed
-    }?.let(::formatNumber).orEmpty()
+    }?.let { formatNumber(it, locale) }.orEmpty()
     val activeInput = weightInput?.takeUnless { it.isBlank() && carriedConsumed == null }
-    val input = activeInput?.let(::parseWeight)
+    val input = activeInput?.let { parseWeight(it, locale) }
     val consumed = if (activeInput == null) carriedConsumed else when (mode) {
         WeightMode.WEIGH -> if (total != null && tare != null && input != null) total - (input - tare) else null
         WeightMode.REMAINING -> if (total != null && input != null) total - input else null
@@ -118,7 +121,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 enabled = total != null || mode == WeightMode.CONSUMED) { weightInput = it }
             if (mode == WeightMode.WEIGH) {
                 if (knownTare != null) {
-                    Text("$emptySpool : ${formatNumber(knownTare).withUnit("g")}, lue sur le tag",
+                    Text("$emptySpool : ${formatNumber(knownTare, locale).withUnit("g")}, lue sur le tag",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     AuxTextField("$emptySpool (g)", tareInput,
@@ -128,8 +131,8 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile("Restant", grams(remaining), Modifier.weight(1f))
-                StatTile("Consommé", grams(consumed ?: 0.0.takeIf { activeInput == null }), Modifier.weight(1f))
+                StatTile("Restant", grams(remaining, locale), Modifier.weight(1f))
+                StatTile("Consommé", grams(consumed ?: 0.0.takeIf { activeInput == null }, locale), Modifier.weight(1f))
             }
 
             for (name in if (purchaseExpanded) listOf("storage_location", "purchase_price", "purchase_currency")
@@ -139,7 +142,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 var text by remember(content) {
                     mutableStateOf(when (initial) {
                         is FieldValue.Str -> initial.value
-                        else -> weight(initial)?.let(::formatNumber).orEmpty()
+                        else -> weight(initial)?.let { formatNumber(it, locale) }.orEmpty()
                     })
                 }
                 val message = when (name) {
@@ -150,7 +153,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                 AuxTextField(if (name == "storage_location") "Emplacement (facultatif)" else fieldLabel(name).name,
                     text, message.takeIf { name in errors },
                     if (field.type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text,
-                    counter = if (name == "storage_location") "${formatNumber(text.encodeToByteArray().size)} / 8" else null,
+                    counter = if (name == "storage_location") "${formatNumber(text.encodeToByteArray().size, locale)} / 8" else null,
                 ) { newText ->
                     text = newText
                     when (name) {
@@ -158,7 +161,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                         "purchase_currency" -> change(name, FieldValue.Str(text.uppercase()),
                             text.isEmpty() || text.matches(Regex("[A-Za-z]{3}")))
                         else -> {
-                            val price = parseField(field.type, text)
+                            val price = parseField(field.type, text, locale)
                             change(name, price, text.isBlank() && initial == null || (weight(price) ?: -1.0) >= 0)
                         }
                     }
@@ -185,10 +188,10 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
     }
 }
 
-private fun parseWeight(text: String): Double? =
-    weight(parseField(FieldType.NUMBER, text))
+private fun parseWeight(text: String, locale: Locale): Double? =
+    weight(parseField(FieldType.NUMBER, text, locale))
 
-private fun grams(value: Double?): String = value?.let { formatNumber(it).withUnit("g") } ?: "—"
+private fun grams(value: Double?, locale: Locale): String = value?.let { formatNumber(it, locale).withUnit("g") } ?: "—"
 
 @Composable
 private fun AuxTextField(

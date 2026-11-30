@@ -13,6 +13,7 @@ import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.ui.components.DashedAddButton
 import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.TopBar
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 
 private data class TemperaturePair(val title: String, val min: String, val max: String, val addLabel: String) {
@@ -27,6 +28,7 @@ private val temperaturePairs = listOf(
 
 @Composable
 internal fun SectionEditScreen(viewModel: DraftViewModel, section: DraftSection, onClose: () -> Unit) {
+    val locale = currentUiLocale()
     val review by viewModel.review.collectAsState()
     fun presentFields(state: DraftReview) = ArrayList(section.fields.filter {
         state.draft.current.values[it].isPresent() || it in state.fieldErrors
@@ -95,7 +97,7 @@ internal fun SectionEditScreen(viewModel: DraftViewModel, section: DraftSection,
                         if (pair.fields.any { it in modified }) {
                             val baseline = pair.fields.mapNotNull { name ->
                                 review.draft.baseline.values[name]?.let { value ->
-                                    viewModel.config.main.byName(name)?.display(value)
+                                    viewModel.config.main.byName(name)?.display(value, locale)
                                 }
                             }
                             val range = if (baseline.isEmpty()) "—" else {
@@ -132,11 +134,12 @@ private fun SectionField(
     viewModel: DraftViewModel,
     modified: Set<String>,
 ) {
+    val locale = currentUiLocale()
     val field = viewModel.config.main.byName(name) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FieldEditor(field, review, viewModel, null)
         if (name in modified) {
-            BaseHint(field.displayWithUnit(review.draft.baseline.values[name]))
+            BaseHint(field.displayWithUnit(review.draft.baseline.values[name], locale))
         }
     }
 }

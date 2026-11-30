@@ -28,6 +28,7 @@ import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.data.SnapshotInfo
 import io.github.ziggornif.spooltag.data.SyncOutcome
 import io.github.ziggornif.spooltag.ui.components.PillButton
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import kotlinx.coroutines.launch
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
@@ -38,6 +39,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
+    val locale = currentUiLocale()
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -53,7 +55,7 @@ internal fun SettingsScreen(model: SettingsViewModel, onRawRead: () -> Unit) {
                 info?.let { snapshotDateLabel(it) } ?: "Base de matériaux",
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (info != null) Text("${formatNumber(info.materialCount)} matériaux", color = secondary)
+            if (info != null) Text("${formatNumber(info.materialCount, locale)} matériaux", color = secondary)
             val (message, detail) = syncStatus(state.outcome)
             Text(message, color = secondary)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = secondary) }

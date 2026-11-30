@@ -30,22 +30,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import io.github.ziggornif.spooltag.nfc.BlocksLocked
-import io.github.ziggornif.spooltag.nfc.NoAuxRegion
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.nfc.Protection
-import io.github.ziggornif.spooltag.nfc.TagConnectionLost
 import io.github.ziggornif.spooltag.nfc.TagContent
-import io.github.ziggornif.spooltag.nfc.TagNotReusable
 import io.github.ziggornif.spooltag.nfc.UnsupportedTag
-import io.github.ziggornif.spooltag.nfc.WriteRejected
 import io.github.ziggornif.spooltag.nfc.WriteProgress
 import io.github.ziggornif.spooltag.nfc.WriteProgress.Phase
 import io.github.ziggornif.spooltag.nfc.WrongPassword
-import io.github.ziggornif.spooltag.opt.container.EncodedTooLarge
-import io.github.ziggornif.spooltag.opt.container.NoOptRecord
-import io.github.ziggornif.spooltag.opt.container.UnsupportedTagFormat
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.ui.components.PillButton
@@ -55,6 +49,7 @@ import io.github.ziggornif.spooltag.ui.components.Step
 import io.github.ziggornif.spooltag.ui.components.StepList
 import io.github.ziggornif.spooltag.ui.components.StepState
 import io.github.ziggornif.spooltag.ui.components.toSwatchColor
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.tag.PasswordDialog
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
@@ -62,8 +57,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal const val IRREVERSIBLE_MESSAGE =
-    "Ce tag est verrouillé définitivement par le fabricant : il ne peut pas être réutilisé. Utilise un tag vierge."
 internal const val UNKNOWN_PROTECTION_MESSAGE =
     "La protection de ce tag est inconnue. Utilise un tag vierge."
 
@@ -172,20 +165,20 @@ internal fun ScanScreen(
                         ScanTitle("Le contenu du tag peut être partiellement écrit. Relis le tag avant de l’utiliser.")
                         PillButton("Relire le tag", onClick = onReadAgain)
                     }
-                    is ScanState.Incomplete -> ScanTitle("Écriture incomplète, repose le téléphone sur le tag", error = true)
+                    is ScanState.Incomplete -> ScanTitle(stringResource(R.string.error_incomplete_write), error = true)
                     is ScanState.Success -> ScanTitle(if (result.content == null) "Écriture vérifiée" else "Tag lu")
                     is ScanState.OfferReuse -> {
                         val name = (result.content.record?.readMain()?.section?.values?.get("material_name")
                             as? FieldValue.Str)?.value ?: "un matériau OpenPrintTag"
                         ScanTitle("Ce tag contient déjà $name.")
                         when (result.content.protection) {
-                            Protection.IRREVERSIBLE -> Text(IRREVERSIBLE_MESSAGE)
+                            Protection.IRREVERSIBLE -> Text(stringResource(R.string.error_irreversible))
                             Protection.UNKNOWN -> Text(UNKNOWN_PROTECTION_MESSAGE)
                             else -> PillButton("Le réutiliser ?", onClick = { onReuse(result.content) })
                         }
                     }
                     is ScanState.Failure -> {
-                        ScanTitle(errorMessage(result.error, model.hasIncompleteWrite()), error = true)
+                        ScanTitle(result.error.scanErrorMessage(model.hasIncompleteWrite()), error = true)
                         if (result.error is WrongPassword) {
                             PillButton("Saisir le mot de passe", onClick = { passwordDialog = true })
                         } else {
@@ -250,8 +243,9 @@ private fun ScanMaterialPill(material: Section?) {
 
 @Composable
 internal fun ScanWriteSteps(progress: WriteProgress?, completed: Boolean) {
+    val locale = currentUiLocale()
     val verification = progress?.phase == Phase.Verifying
-    val writing = if (progress == null) "Écriture" else "Écriture · ${formatNumber(progress.written)} blocs sur ${formatNumber(progress.total)}"
+    val writing = if (progress == null) "Écriture" else "Écriture · ${formatNumber(progress.written, locale)} blocs sur ${formatNumber(progress.total, locale)}"
     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp)) {
             StepList(listOf(
@@ -271,28 +265,5 @@ internal fun ScanWriteSteps(progress: WriteProgress?, completed: Boolean) {
                 }),
             ))
         }
-    }
-}
-
-private fun errorMessage(error: Exception, pending: Boolean): String {
-    val message = when (error) {
-        is UnsupportedTag -> "Tag non supporté (NFC-V / ISO 15693 attendu, détecté : ${error.techs.joinToString()})"
-        is UnsupportedTagFormat -> "Format non supporté (${error.message})"
-        is TagNotReusable -> IRREVERSIBLE_MESSAGE
-        is WrongPassword -> "Mot de passe refusé"
-        is NoAuxRegion -> "Ce tag n’a pas de zone auxiliaire : impossible d’y enregistrer le poids consommé"
-        is NonEmptyTag -> "Ce tag contient déjà des données dans un autre format. Utilise un tag vierge."
-        is NoOptRecord -> "Ce tag ne contient aucun enregistrement OpenPrintTag"
-        is EncodedTooLarge -> "Données trop volumineuses (${formatNumber(error.encoded)} octets sur ${formatNumber(error.available)})"
-        is BlocksLocked -> "Blocs verrouillés (${error.blocks.sorted().joinToString(transform = ::formatNumber)})"
-        is WriteRejected -> "Écriture refusée par le tag"
-        is TagConnectionLost -> "Connexion au tag interrompue"
-        else -> "Opération impossible (${error.message ?: error.javaClass.simpleName})"
-    }
-    return when {
-        pending -> "$message. Une écriture précédente reste incomplète."
-        error is WrongPassword || error is EncodedTooLarge || error is BlocksLocked || error is WriteRejected ->
-            "$message, rien n’a été écrit"
-        else -> message
     }
 }

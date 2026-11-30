@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 
@@ -31,6 +32,7 @@ internal fun SectionRow(
     swatch: Color? = null,
     onClick: () -> Unit,
 ) {
+    val locale = currentUiLocale()
     val accent = SpoolTagTheme.colors.accentText
     Surface(onClick = onClick, shape = MaterialTheme.shapes.large) {
         Row(
@@ -61,7 +63,7 @@ internal fun SectionRow(
                         Box(Modifier.size(6.dp).background(accent, CircleShape))
                         Text(
                             if (modifiedCount == 1) "1 valeur modifiée"
-                            else "${formatNumber(modifiedCount)} valeurs modifiées",
+                            else "${formatNumber(modifiedCount, locale)} valeurs modifiées",
                             color = accent,
                             style = MaterialTheme.typography.bodySmall,
                         )

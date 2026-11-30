@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpoolTag</string>
+
+    <string name="error_unsupported_tag">Tag non supporté (NFC-V / ISO 15693 attendu, détecté : %1$s)</string>
+    <string name="error_unsupported_format">Format non supporté (%1$s)</string>
+    <string name="error_irreversible">Ce tag est verrouillé définitivement par le fabricant : il ne peut pas être réutilisé. Utilise un tag vierge.</string>
+    <string name="error_wrong_password">Mot de passe refusé</string>
+    <string name="error_no_aux_region">Ce tag n’a pas de zone auxiliaire : impossible d’y enregistrer le poids consommé</string>
+    <string name="error_non_empty_tag">Ce tag contient déjà des données dans un autre format. Utilise un tag vierge.</string>
+    <string name="error_no_opt_record">Ce tag ne contient aucun enregistrement OpenPrintTag</string>
+    <string name="error_encoded_too_large">Données trop volumineuses (%1$s octets sur %2$s)</string>
+    <string name="error_blocks_locked">Blocs verrouillés (%1$s)</string>
+    <string name="error_write_rejected">Écriture refusée par le tag</string>
+    <string name="error_connection_lost">Connexion au tag interrompue</string>
+    <string name="error_tag_not_blank">Opération impossible (Ce tag contient déjà un enregistrement OpenPrintTag)</string>
+    <string name="error_password_required">Opération impossible (Le mot de passe d’écriture est requis)</string>
+    <string name="error_incomplete_write">Écriture incomplète, repose le téléphone sur le tag</string>
+    <string name="error_command">Opération impossible (Erreur NFC-V 0x%1$s)</string>
+    <string name="error_invalid_response">Opération impossible (Réponse NFC-V invalide)</string>
+    <string name="error_operation_failed">Opération impossible</string>
+    <string name="error_operation_failed_detail">Opération impossible (%1$s)</string>
+    <string name="error_pending_write">%1$s. Une écriture précédente reste incomplète.</string>
+    <string name="error_nothing_written">%1$s, rien n’a été écrit</string>
+</resources>

@@ -29,12 +29,14 @@ import io.github.ziggornif.spooltag.ui.components.PillButton
 import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,7 +129,8 @@ internal fun HomeScreen(
 @Composable
 private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
     val color = swatchColorFromHex(spool.color)
-    val relativeTime = frenchRelativeTime(spool.readAtMillis)
+    val locale = currentUiLocale()
+    val relativeTime = relativeTime(spool.readAtMillis, locale)
     val details = listOfNotNull(spool.brand, relativeTime).joinToString(" · ")
     Surface(onClick = onClick, shape = MaterialTheme.shapes.large) {
         Row(
@@ -142,7 +145,7 @@ private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
                 val remaining = spool.remainingGrams
                 val total = spool.totalGrams
                 if (remaining != null && total != null && total > 0) {
-                    Text("${formatNumber(remaining).withUnit("g")} restants", style = MaterialTheme.typography.bodyMedium)
+                    Text("${formatNumber(remaining, locale).withUnit("g")} restants", style = MaterialTheme.typography.bodyMedium)
                     ProgressBar(
                         progress = { (remaining / total).coerceIn(0.0, 1.0).toFloat() },
                     )
@@ -152,17 +155,17 @@ private fun LastSpoolRow(spool: LastSpool, onClick: () -> Unit) {
     }
 }
 
-private fun frenchRelativeTime(readAtMillis: Long): String {
+private fun relativeTime(readAtMillis: Long, locale: Locale): String {
     val minutes = (System.currentTimeMillis() - readAtMillis).coerceAtLeast(0) / 60_000
     val (amount, unit) = when {
-        minutes == 0L -> return "À l’instant"
+        minutes == 0L -> return if (locale.language == "fr") "À l’instant" else "Just now"
         minutes < 60 -> minutes to RelativeDateTimeFormatter.RelativeUnit.MINUTES
         minutes < 1_440 -> minutes / 60 to RelativeDateTimeFormatter.RelativeUnit.HOURS
         minutes < 43_200 -> minutes / 1_440 to RelativeDateTimeFormatter.RelativeUnit.DAYS
         minutes < 525_600 -> minutes / 43_200 to RelativeDateTimeFormatter.RelativeUnit.MONTHS
         else -> minutes / 525_600 to RelativeDateTimeFormatter.RelativeUnit.YEARS
     }
-    return RelativeDateTimeFormatter.getInstance(ULocale.FRENCH)
+    return RelativeDateTimeFormatter.getInstance(ULocale.forLocale(locale))
         .format(amount.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
 }
 

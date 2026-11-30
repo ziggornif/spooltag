@@ -13,7 +13,9 @@ import io.github.ziggornif.spooltag.draft.TagDraft
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.ui.components.*
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import java.util.Locale
 
 @Composable
 fun DraftScreen(
@@ -22,13 +24,14 @@ fun DraftScreen(
     onEdit: (DraftSection) -> Unit,
     onWrite: (TagDraft) -> Unit,
 ) {
+    val locale = currentUiLocale()
     val review by viewModel.review.collectAsState()
     val values = review.draft.current.values
     val deviations = remember(review.draft) { review.draft.deviations() }
     fun display(name: String, withUnit: Boolean = true): String? {
         val value = values[name]?.takeIf { it.isPresent() } ?: return null
         val field = viewModel.config.main.byName(name) ?: return null
-        return (if (withUnit) field.displayWithUnit(value) else field.display(value)).takeIf(String::isNotBlank)
+        return (if (withUnit) field.displayWithUnit(value, locale) else field.display(value, locale)).takeIf(String::isNotBlank)
     }
     fun temperatureRange(min: String, max: String): String? {
         val bounds = listOfNotNull(display(min, withUnit = false), display(max, withUnit = false))
@@ -121,7 +124,7 @@ fun DraftScreen(
                         display("container_outer_diameter")?.let { "Ø $it" },
                     )
                     DraftSection.SECHAGE -> drying
-                    DraftSection.TAGS -> listOf(tagSummary(values["tags"], viewModel.config.main.byName("tags")))
+                    DraftSection.TAGS -> listOf(tagSummary(values["tags"], viewModel.config.main.byName("tags"), locale))
                     DraftSection.DATES -> listOfNotNull(
                         display("manufactured_date")?.let { "Fabriquée le $it" }
                             ?: display("expiration_date")?.let { "Expire le $it" },
@@ -138,10 +141,10 @@ fun DraftScreen(
     }
 }
 
-private fun tagSummary(value: FieldValue?, field: FieldDef?): String {
+private fun tagSummary(value: FieldValue?, field: FieldDef?, locale: Locale): String {
     val tags = (value as? FieldValue.EnumArr)?.values.orEmpty()
     if (tags.isEmpty() || field == null) return "Aucune"
-    val labels = tags.take(2).joinToString(" · ", transform = field::enumText)
+    val labels = tags.take(2).joinToString(" · ", transform = { field.enumText(it, locale) })
     val extra = tags.size - 2
-    return if (extra > 0) "$labels +${formatNumber(extra)}" else labels
+    return if (extra > 0) "$labels +${formatNumber(extra, locale)}" else labels
 }

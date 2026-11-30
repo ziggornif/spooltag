@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h800dp")
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR-w480dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TagDetailsScreenTest {
     @get:Rule val compose = createComposeRule()

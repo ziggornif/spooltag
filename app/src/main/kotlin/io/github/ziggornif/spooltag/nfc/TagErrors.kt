@@ -6,20 +6,20 @@ sealed class TagError(message: String, cause: Throwable? = null) : Exception(mes
 
 // NoOptRecord and EncodedTooLarge propagate unchanged from opt-core.
 class UnsupportedTag(val techs: List<String>) :
-    TagError("Tag non supporté (${techs.joinToString()})")
-class TagNotBlank : TagError("Ce tag contient déjà un enregistrement OpenPrintTag")
-class NoAuxRegion : TagError("Ce tag ne possède pas de zone auxiliaire")
-class TagNotReusable : TagError("Ce tag ne peut pas être réutilisé")
-class PasswordRequired : TagError("Le mot de passe d’écriture est requis")
-class WrongPassword(cause: Throwable? = null) : TagError("Mot de passe d’écriture incorrect", cause)
+    TagError("Unsupported tag (${techs.joinToString()})")
+class TagNotBlank : TagError("Tag already contains an OpenPrintTag record")
+class NoAuxRegion : TagError("Tag has no auxiliary region")
+class TagNotReusable : TagError("Tag cannot be reused")
+class PasswordRequired : TagError("Write password required")
+class WrongPassword(cause: Throwable? = null) : TagError("Incorrect write password", cause)
 class BlocksLocked(val blocks: Set<Int>) :
-    TagError("Blocs verrouillés (${blocks.joinToString()})")
-class WriteRejected(cause: Throwable) : TagError("Écriture refusée par le tag", cause)
+    TagError("Locked blocks (${blocks.joinToString()})")
+class WriteRejected(cause: Throwable) : TagError("Tag rejected the write", cause)
 class IncompleteWrite(targetImage: ByteArray, cause: Throwable? = null) :
-    TagError("Écriture incomplète, repose le téléphone sur le tag", cause) {
+    TagError("Incomplete write", cause) {
     val targetImage: ByteArray = targetImage.copyOf()
 }
 
-class TagCommandError(val code: Int) : IOException("Erreur NFC-V 0x${code.toString(16).padStart(2, '0')}")
-class InvalidTagResponse : IOException("Réponse NFC-V invalide")
-class TagConnectionLost(cause: Throwable? = null) : IOException("Connexion au tag interrompue", cause)
+class TagCommandError(val code: Int) : IOException("NFC-V error 0x${code.toString(16).padStart(2, '0')}")
+class InvalidTagResponse : IOException("Invalid NFC-V response")
+class TagConnectionLost(cause: Throwable? = null) : IOException("Tag connection lost", cause)

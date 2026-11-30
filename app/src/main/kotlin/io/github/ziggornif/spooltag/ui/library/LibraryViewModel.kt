@@ -30,7 +30,7 @@ data class LibraryState(
     val loading: Boolean = true,
     val error: String? = null,
     val packageChoice: PackageChoice? = null,
-    val summaries: Map<String, String> = emptyMap(),
+    val summaries: Map<String, LibraryResultSummary> = emptyMap(),
     val hasMoreResults: Boolean = false,
 ) {
     val showsStartingTemplates: Boolean get() = !manual && query.isBlank()

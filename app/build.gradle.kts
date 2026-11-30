@@ -37,6 +37,11 @@ android {
     }
     buildToolsVersion = "37.0.0"
 
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "fr")
+    }
+
     defaultConfig {
         applicationId = "io.github.ziggornif.spooltag"
         minSdk = 29

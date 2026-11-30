@@ -10,6 +10,7 @@ import io.github.ziggornif.spooltag.opt.section.FieldValidationException
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -56,10 +57,10 @@ class DraftViewModel(
         publish(draft.value.set(name, value))
     }
 
-    fun editText(name: String, text: String) {
+    fun editText(name: String, text: String, locale: Locale) {
         val field = checkNotNull(config.main.byName(name))
         inputs = inputs + (name to text)
-        val value = parseField(field.type, text)
+        val value = parseField(field.type, text, locale)
         if (value == null && text.isNotBlank()) {
             inputErrors = inputErrors + (name to "Valeur invalide")
             publish(draft.value)

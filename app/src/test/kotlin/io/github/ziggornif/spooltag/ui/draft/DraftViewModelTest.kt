@@ -5,6 +5,7 @@ import io.github.ziggornif.spooltag.data.SnapshotFixture
 import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import java.util.Locale
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +20,7 @@ class DraftViewModelTest : SnapshotFixture() {
         val initial = loadDraft(repository, spec, ASA, repository.packages(ASA).single().slug)
         val model = DraftViewModel(initial, spec)
         assertTrue(model.review.value.canWrite)
-        model.editText("material_name", "a".repeat(100))
+        model.editText("material_name", "a".repeat(100), Locale.FRANCE)
         assertFalse(model.review.value.canWrite)
         assertNull(model.review.value.size)
         assertEquals(setOf("material_name"), model.review.value.fieldErrors.keys)

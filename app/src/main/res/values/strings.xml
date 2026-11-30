@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SpoolTag</string>
+
+    <string name="error_unsupported_tag">Unsupported tag (expected NFC-V / ISO 15693, detected: %1$s)</string>
+    <string name="error_unsupported_format">Unsupported format (%1$s)</string>
+    <string name="error_irreversible">The manufacturer permanently locked this tag. Use a blank tag.</string>
+    <string name="error_wrong_password">Incorrect password</string>
+    <string name="error_no_aux_region">This tag has no tracking region, so consumed weight cannot be recorded</string>
+    <string name="error_non_empty_tag">This tag already contains data in another format. Use a blank tag.</string>
+    <string name="error_no_opt_record">This tag contains no OpenPrintTag record</string>
+    <string name="error_encoded_too_large">Data too large (%1$s bytes out of %2$s)</string>
+    <string name="error_blocks_locked">Locked blocks (%1$s)</string>
+    <string name="error_write_rejected">The tag rejected the write</string>
+    <string name="error_connection_lost">Connection to the tag interrupted</string>
+    <string name="error_tag_not_blank">Operation failed (This tag already contains an OpenPrintTag record)</string>
+    <string name="error_password_required">Operation failed (A write password is required)</string>
+    <string name="error_incomplete_write">Incomplete write, hold your phone against the tag again</string>
+    <string name="error_command">Operation failed (NFC-V error 0x%1$s)</string>
+    <string name="error_invalid_response">Operation failed (Invalid NFC-V response)</string>
+    <string name="error_operation_failed">Operation failed</string>
+    <string name="error_operation_failed_detail">Operation failed (%1$s)</string>
+    <string name="error_pending_write">%1$s. A previous write is still incomplete.</string>
+    <string name="error_nothing_written">%1$s, nothing was written</string>
 </resources>

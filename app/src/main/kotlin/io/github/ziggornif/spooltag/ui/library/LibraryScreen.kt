@@ -29,11 +29,13 @@ import io.github.ziggornif.spooltag.ui.components.ProgressBar
 import io.github.ziggornif.spooltag.ui.components.SpoolSwatch
 import io.github.ziggornif.spooltag.ui.components.TopBar
 import io.github.ziggornif.spooltag.ui.components.swatchColorFromHex
+import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draft.enumText
 import io.github.ziggornif.spooltag.ui.draft.fieldLabel
 import io.github.ziggornif.spooltag.ui.draft.formatNumber
 import io.github.ziggornif.spooltag.ui.draft.withUnit
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
+import java.util.Locale
 import org.json.JSONObject
 
 @Composable
@@ -43,6 +45,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     openDraft: (String, String?) -> Unit,
 ) {
+    val locale = currentUiLocale()
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.manual) { viewModel.manualEntry(false) }
     val colors = MaterialTheme.colorScheme
@@ -97,9 +100,9 @@ fun LibraryScreen(
                 val count = state.materials.size
                 val countLabel = when {
                     state.showsStartingTemplates -> "Tape une marque, un matériau ou une couleur"
-                    state.hasMoreResults -> "${formatNumber(count)}+ résultats"
+                    state.hasMoreResults -> "${formatNumber(count, locale)}+ résultats"
                     count == 1 -> "1 résultat"
-                    else -> "${formatNumber(count)} résultats"
+                    else -> "${formatNumber(count, locale)} résultats"
                 }
                 Text(countLabel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 LazyColumn(
@@ -111,7 +114,7 @@ fun LibraryScreen(
                         item { Text("Aucun matériau trouvé", color = colors.onSurfaceVariant) }
                     }
                     items(state.materials, key = { it.slug }) { material ->
-                        ResultCard(material, state.summaries[material.slug].orEmpty()) {
+                        ResultCard(material, state.summaries[material.slug]?.display(locale).orEmpty()) {
                             viewModel.select(material, openDraft)
                         }
                     }
@@ -160,12 +163,13 @@ private fun BrandChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ResultCard(material: MaterialRow, summary: String, onClick: () -> Unit) {
+    val locale = currentUiLocale()
     val colors = MaterialTheme.colorScheme
     val swatch = remember(material.primaryColor) { swatchColorFromHex(material.primaryColor) }
-    val type = remember(material.type, material.abbreviation) {
+    val type = remember(material.type, material.abbreviation, locale) {
         val field = SpecConfig.bundled().main.byName("material_type")
         val abbreviation = material.type ?: material.abbreviation
-        field?.enumItems?.entries?.firstOrNull { it.value == abbreviation }?.let { field.enumText(it.key) }
+        field?.enumItems?.entries?.firstOrNull { it.value == abbreviation }?.let { field.enumText(it.key, locale) }
     }
     Surface(
         onClick = onClick,
@@ -239,7 +243,8 @@ private fun GenericChip(label: String, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PackageSheet(choice: PackageChoice, onDismiss: () -> Unit, onSelect: (PackageRow) -> Unit) {
-    val options = remember(choice) { packageOptions(choice) }
+    val locale = currentUiLocale()
+    val options = remember(choice, locale) { packageOptions(choice, locale) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(
@@ -277,10 +282,10 @@ internal data class PackageOption(
     val emptyWeight: Double?,
 )
 
-internal fun packageOptions(choice: PackageChoice): List<PackageOption> {
+internal fun packageOptions(choice: PackageChoice, locale: Locale): List<PackageOption> {
     val materialFields = JSONObject(choice.material.fieldsJson)
     fun measurement(name: String, value: Double?): String? =
-        value?.let { formatNumber(it).withUnit(fieldLabel(name).unit) }
+        value?.let { formatNumber(it, locale).withUnit(fieldLabel(name).unit) }
     return choice.packages.map { pkg ->
         val fields = JSONObject(pkg.fieldsJson)
         val weight = fields.number("nominal_netto_full_weight")
