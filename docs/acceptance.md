@@ -8,7 +8,7 @@ Use a Fairphone 6 with NFC enabled and a Prusa Core One+ with its OpenPrintTag r
 
 ## Blank tag and printer readback
 
-- [ ] From **Écrire une bobine**, choose a material with a colour and nozzle and bed temperatures. Pick a package if **Quel conditionnement ?** appears. On **Vérifier la bobine**, record the material, colour, and temperatures. Fill missing values using **Modifier** and **Terminer**. Tap **Écrire sur un tag**, hold the phone on the blank tag until **Écriture vérifiée**, and present the tag to the Core One+. **Expected** — The printer reads the material, colour, and temperatures entered on the phone.
+- [x] From **Écrire une bobine**, choose a material with a colour and nozzle and bed temperatures. Pick a package if **Quel conditionnement ?** appears. On **Vérifier la bobine**, record the material, colour, and temperatures. Fill missing values using **Modifier** and **Terminer**. Tap **Écrire sur un tag**, hold the phone on the blank tag until **Écriture vérifiée**, and present the tag to the Core One+. **Expected** — The printer reads the material, colour, and temperatures entered on the phone. **Observed on 2026-12-04** (Fairphone 6, Prusa Core One+ with its OpenPrintTag reader): the printer read the tag written by SpoolTag.
 
 ## Factory tag and unknown fields
 
@@ -22,7 +22,8 @@ Use a Fairphone 6 with NFC enabled and a Prusa Core One+ with its OpenPrintTag r
 
 ## Reuse and printer readback
 
-- [ ] Read the same Prusament tag with **Lire un tag** → **Terminer**. Tap **Réutiliser pour un autre matériau**, pick a different filament in **Bibliothèque**, review it in **Vérifier la bobine**, and tap **Écrire sur un tag**. Present the original tag on **Réutiliser un tag**. After **Écriture vérifiée**, reread it and present it to the Core One+. **Expected** — The new material replaces the previous material, **Suivi de la bobine** shows **Aucune donnée de suivi**, and the printer reads the new material, colour, and temperatures.
+- [x] Read the same Prusament tag with **Lire un tag** → **Terminer**. Tap **Réutiliser pour un autre matériau**, pick a different filament in **Bibliothèque**, review it in **Vérifier la bobine**, and tap **Écrire sur un tag**. Present the original tag on **Réutiliser un tag**. After **Écriture vérifiée**, reread it and present it to the Core One+. **Expected** — The new material replaces the previous material, **Suivi de la bobine** shows **Aucune donnée de suivi**, and the printer reads the new material, colour, and temperatures. **Observed on 2026-12-04** (Fairphone 6, Prusa Core One+ with its OpenPrintTag reader): the printer read the tag written by SpoolTag.
+- [ ] Print with a spool whose tag was written or updated by SpoolTag, then read the tag again with **Lire un tag**. **Expected** — SpoolTag shows the consumed weight updated by the printer, and the material fields are unchanged.
 
 ## Protected tags
 
