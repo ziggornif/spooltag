@@ -23,15 +23,33 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Update database source
-        run: git -C third_party/openprinttag-database pull --ff-only origin main
+        run: |
+          for attempt in 1 2 3; do
+            if git -C third_party/openprinttag-database pull --ff-only origin main; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep 60
+            fi
+          done
+          exit 1
       - name: Build snapshot
-        run: >
-          ./gradlew :tools:db-snapshot:run
-          --args="--db ${{ github.workspace }}/third_party/openprinttag-database
-          --spec ${{ github.workspace }}/third_party/openprinttag-specification
-          --out ${{ runner.temp }}/snapshot/materials.db
-          --manifest-out ${{ runner.temp }}/snapshot/snapshot.json"
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew :tools:db-snapshot:run \
+              --args="--db ${{ github.workspace }}/third_party/openprinttag-database \
+              --spec ${{ github.workspace }}/third_party/openprinttag-specification \
+              --out ${{ runner.temp }}/snapshot/materials.db \
+              --manifest-out ${{ runner.temp }}/snapshot/snapshot.json"; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep 60
+            fi
+          done
+          exit 1
       - name: Publish changed snapshot
         env:
           GH_REPO: ${{ github.repository }}
