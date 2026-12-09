@@ -8,7 +8,7 @@ Texts and assets to paste into the Play Console (**Grow users → Store presence
 | Tags | Tools, Productivity |
 | Privacy policy URL | `https://github.com/ziggornif/spooltag/blob/main/PRIVACY.md` |
 | Website | `https://github.com/ziggornif/spooltag` |
-| Contact email | Required by Play, shown publicly: pick an address you are fine publishing |
+| Contact email | `matthieu@drouian.fr` (shown publicly) |
 
 ## Assets
 

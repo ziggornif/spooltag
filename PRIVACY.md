@@ -27,7 +27,7 @@ SpoolTag is a tool for 3D printing and is not directed at children.
 
 ## Changes and contact
 
-Changes to this policy are published in this file, and the [file history](https://github.com/ziggornif/spooltag/commits/main/PRIVACY.md) shows every change. For questions, open an issue at [github.com/ziggornif/spooltag/issues](https://github.com/ziggornif/spooltag/issues).
+Changes to this policy are published in this file, and the [file history](https://github.com/ziggornif/spooltag/commits/main/PRIVACY.md) shows every change. For questions, email [matthieu@drouian.fr](mailto:matthieu@drouian.fr) or open an issue at [github.com/ziggornif/spooltag/issues](https://github.com/ziggornif/spooltag/issues).
 
 ---
 
@@ -60,4 +60,4 @@ SpoolTag est un outil pour l'impression 3D et ne s'adresse pas aux enfants.
 
 ## Modifications et contact
 
-Les modifications de cette politique sont publiées dans ce fichier, et [son historique](https://github.com/ziggornif/spooltag/commits/main/PRIVACY.md) montre chaque changement. Pour toute question, ouvre une issue sur [github.com/ziggornif/spooltag/issues](https://github.com/ziggornif/spooltag/issues).
+Les modifications de cette politique sont publiées dans ce fichier, et [son historique](https://github.com/ziggornif/spooltag/commits/main/PRIVACY.md) montre chaque changement. Pour toute question, écris à [matthieu@drouian.fr](mailto:matthieu@drouian.fr) ou ouvre une issue sur [github.com/ziggornif/spooltag/issues](https://github.com/ziggornif/spooltag/issues).
