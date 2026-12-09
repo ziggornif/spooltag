@@ -64,6 +64,8 @@ Without these variables, local release builds are unsigned.
 
 Enroll in [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756) and register this keystore's certificate as the **upload** certificate: it signs the `.aab` you upload, Google signs what Play delivers. A Play install and a GitHub APK are then signed by different keys, so switching between them requires an uninstall.
 
+Store listing texts, screenshots, and the feature graphic are in [docs/play-store](play-store/listing.md). The privacy policy is [PRIVACY.md](../PRIVACY.md).
+
 ## Material database snapshot
 
 The `db-snapshot` workflow runs daily: it rebuilds the SQLite snapshot from the latest OpenPrintTag database and republishes `materials.db.gz` and `snapshot.json` on the `db-snapshot` release when the data changed. Run it by hand with `gh workflow run db-snapshot.yml`.

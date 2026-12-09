@@ -87,6 +87,6 @@ Debug builds accept simulated NFC tags from `adb`, so every flow can be run and 
 
 ## License and credits
 
-SpoolTag is released under the [MIT License](LICENSE).
+SpoolTag is released under the [MIT License](LICENSE). It collects no personal data: see the [privacy policy](PRIVACY.md).
 
 The tag format and test vectors come from the [OpenPrintTag specification](https://github.com/OpenPrintTag/openprinttag-specification). The material data comes from the [OpenPrintTag database](https://github.com/OpenPrintTag/openprinttag-database).
