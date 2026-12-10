@@ -6,9 +6,12 @@ import io.github.ziggornif.spooltag.data.DraftMapper
 import io.github.ziggornif.spooltag.data.MaterialRepository
 import io.github.ziggornif.spooltag.draft.DraftProblem
 import io.github.ziggornif.spooltag.draft.DraftSection
+import io.github.ziggornif.spooltag.draft.EXPIRATION_DATE
+import io.github.ziggornif.spooltag.draft.MANUFACTURED_DATE
 import io.github.ziggornif.spooltag.draft.TagDraft
 import io.github.ziggornif.spooltag.opt.section.FieldValidationException
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
+import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.UiText
@@ -57,8 +60,9 @@ class DraftViewModel(
         publish(draft.value.set(name, value))
     }
 
-    fun editText(name: String, text: String, locale: Locale) {
+    fun editText(name: String, proposed: String, locale: Locale) {
         val field = checkNotNull(config.main.byName(name))
+        val text = if (field.type == FieldType.COLOR_RGBA) filterRgbaInput(proposed) else proposed
         inputs = inputs + (name to text)
         val value = parseField(field.type, text, locale)
         if (value == null && text.isNotBlank()) {
@@ -107,6 +111,14 @@ class DraftViewModel(
         }
         val issues = current.problems(config).mapNotNull { problem ->
             when (problem) {
+                DraftProblem.FutureManufacture -> {
+                    errors = errors + (MANUFACTURED_DATE to UiText.Res(R.string.draft_future_manufacture))
+                    null
+                }
+                DraftProblem.ExpirationBeforeManufacture -> DraftIssue(
+                    setOf(MANUFACTURED_DATE, EXPIRATION_DATE),
+                    UiText.Res(R.string.draft_date_relation),
+                )
                 is DraftProblem.OutsideBounds -> {
                     if (problem.field !in errors) {
                         errors = errors + (problem.field to UiText.Res(

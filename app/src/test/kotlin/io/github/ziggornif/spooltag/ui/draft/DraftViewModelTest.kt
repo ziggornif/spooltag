@@ -19,6 +19,26 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR")
 class DraftViewModelTest : SnapshotFixture() {
+    @Test fun colorInputFiltersPasteAndRetainsLengthValidation() {
+        val spec = SpecConfig.bundled()
+        val model = DraftViewModel(loadDraft(repository, spec, ASA, null), spec)
+        val field = "primary_color"
+
+        model.editText(field, "#FF8000AA11", Locale.FRANCE)
+        assertEquals("#FF8000AA", model.review.value.inputs[field])
+        assertEquals(FieldValue.Rgba("ff8000aa".hexToByteArray()), model.draft.value.current.values[field])
+        model.editText(field, "#FF8000AAzz", Locale.FRANCE)
+        assertEquals("#FF8000AA", model.review.value.inputs[field])
+        model.editText(field, "zz", Locale.FRANCE)
+        assertEquals("", model.review.value.inputs[field])
+        assertFalse(field in model.review.value.fieldErrors)
+
+        for (length in listOf(1, 2, 3, 4, 5, 6, 7, 8)) {
+            model.editText(field, "a".repeat(length), Locale.FRANCE)
+            assertEquals(length in listOf(6, 8), model.review.value.canWrite)
+        }
+    }
+
     @Test fun allSnapshotMaterialsPassDraftBounds() {
         val spec = SpecConfig.bundled()
         val materials = repository.materials(null, "", limit = Int.MAX_VALUE)

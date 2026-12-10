@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,12 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,10 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
+import io.github.ziggornif.spooltag.draft.EXPIRATION_DATE
+import io.github.ziggornif.spooltag.draft.MANUFACTURED_DATE
+import io.github.ziggornif.spooltag.draft.calendarDay
 import io.github.ziggornif.spooltag.draft.draftFieldBounds
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
@@ -44,6 +51,7 @@ import io.github.ziggornif.spooltag.ui.currentUiLocale
 import io.github.ziggornif.spooltag.ui.draftTemplateLabel
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -52,6 +60,14 @@ import java.util.Locale
 
 private val rgba = Regex("#?(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{8})")
 private val englishGroupedNumber = Regex("""[+-]?[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]*)?(?:[eE][+-]?[0-9]+)?""")
+
+internal fun filterRgbaInput(text: String): String =
+    (if (text.startsWith('#')) "#" else "") +
+        text.asSequence().filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+            .take(8).joinToString("")
+
+private fun timestampZone(name: String): ZoneId =
+    if (name == MANUFACTURED_DATE || name == EXPIRATION_DATE) ZoneId.systemDefault() else ZoneOffset.UTC
 
 internal fun dateFormat(locale: Locale, zone: ZoneId = ZoneOffset.UTC): DateTimeFormatter {
     val formatter = if (locale.language == "fr") DateTimeFormatter.ofPattern("dd/MM/uuuu", locale)
@@ -95,7 +111,7 @@ internal fun FieldDef.display(value: FieldValue?, locale: Locale, resources: Res
     is FieldValue.Bool -> resources.getString(if (value.value) R.string.common_yes else R.string.common_no)
     is FieldValue.EnumV -> enumText(value.value, locale, resources)
     is FieldValue.EnumArr -> value.values.joinToString(", ", transform = { enumText(it, locale, resources) })
-    is FieldValue.Timestamp -> dateFormat(locale).format(Instant.ofEpochSecond(value.value))
+    is FieldValue.Timestamp -> dateFormat(locale, timestampZone(name)).format(Instant.ofEpochSecond(value.value))
     is FieldValue.Rgba -> value.displayHex()
     is FieldValue.Lab -> "${formatNumber(value.l, locale)} ; ${formatNumber(value.a, locale)} ; ${formatNumber(value.b, locale)}"
     is FieldValue.UuidV -> value.value.toString()
@@ -112,7 +128,20 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
     val title = shortTitle ?: unit?.let { stringResource(R.string.field_label_with_unit, nameLabel, it) } ?: nameLabel
     when (field.type) {
         FieldType.ENUM, FieldType.ENUM_ARRAY -> EnumEditor(field, value, title) { viewModel.set(name, it) }
-        FieldType.TIMESTAMP -> TimestampEditor(value as? FieldValue.Timestamp, title) { viewModel.set(name, it) }
+        FieldType.TIMESTAMP -> {
+            val zone = timestampZone(name)
+            val fieldError = review.fieldErrors[name]?.asString()
+            val relationError = review.issues.firstOrNull { name in it.fields }?.message?.asString()
+            TimestampEditor(
+                value as? FieldValue.Timestamp,
+                title,
+                zone = zone,
+                earliest = if (name == EXPIRATION_DATE) review.draft.calendarDay(MANUFACTURED_DATE, zone) else null,
+                latest = if (name == MANUFACTURED_DATE) LocalDate.now(zone) else null,
+                errorMessage = fieldError ?: relationError,
+            ) { viewModel.set(name, it) }
+            fieldError?.let { DraftError(it) }
+        }
         else -> {
             val error = review.fieldErrors[name]
             val text = review.inputs[name] ?: resources.draftTemplateLabel(review.draft, name)
@@ -228,6 +257,10 @@ internal fun TimestampEditor(
     value: FieldValue.Timestamp?,
     title: String,
     clearable: Boolean = true,
+    zone: ZoneId = ZoneOffset.UTC,
+    earliest: LocalDate? = null,
+    latest: LocalDate? = null,
+    errorMessage: String? = null,
     change: (FieldValue?) -> Unit,
 ) {
     val locale = currentUiLocale()
@@ -239,9 +272,13 @@ internal fun TimestampEditor(
         Row {
             OutlinedButton(
                 onClick = { expanded = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+                modifier = Modifier.semantics { errorMessage?.let { error(it) } },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (errorMessage != null) MaterialTheme.colorScheme.error else accent,
+                ),
             ) {
-                Text(value?.let { dateFormat(locale).format(Instant.ofEpochSecond(it.value)) } ?: stringResource(R.string.common_choose))
+                Text(value?.let { dateFormat(locale, zone).format(Instant.ofEpochSecond(it.value)) }
+                    ?: stringResource(R.string.common_choose))
             }
             if (value != null && clearable) {
                 TextButton(onClick = { change(null) }, colors = textButtonColors) { Text(stringResource(R.string.common_clear)) }
@@ -249,15 +286,40 @@ internal fun TimestampEditor(
         }
     }
     if (expanded) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = value?.value?.times(1000))
+        val selectableDates = remember(earliest, latest) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    val day = utcTimeMillis.pickerDay()
+                    return (earliest == null || day >= earliest) && (latest == null || day <= latest)
+                }
+
+                override fun isSelectableYear(year: Int): Boolean =
+                    (earliest == null || year >= earliest.year) && (latest == null || year <= latest.year)
+            }
+        }
+        val currentDay = value?.calendarDay(zone)?.takeIf { it.year in DatePickerDefaults.YearRange }
+        val currentMillis = currentDay?.pickerMillis()
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = currentMillis?.takeIf(selectableDates::isSelectableDate),
+            initialDisplayedMonthMillis = currentMillis ?: LocalDate.now(zone).let { today ->
+                if (earliest != null) maxOf(earliest, today) else today
+            }
+                .takeIf { it.year in DatePickerDefaults.YearRange }?.pickerMillis(),
+            selectableDates = selectableDates,
+        )
+        val selected = state.selectedDateMillis?.takeIf(selectableDates::isSelectableDate)?.pickerDay()
         DatePickerDialog(
             onDismissRequest = { expanded = false },
             confirmButton = {
                 TextButton(
-                    enabled = state.selectedDateMillis != null,
+                    enabled = selected != null,
                     colors = textButtonColors,
                     onClick = {
-                        state.selectedDateMillis?.let { change(FieldValue.Timestamp(it / 1000)) }
+                        selected?.let { day ->
+                            val timestamp = if (day == currentDay) value
+                            else FieldValue.Timestamp(day.atStartOfDay(zone).toEpochSecond())
+                            change(timestamp)
+                        }
                         expanded = false
                     },
                 ) { Text(stringResource(R.string.common_confirm)) }
@@ -268,3 +330,8 @@ internal fun TimestampEditor(
         ) { DatePicker(state) }
     }
 }
+
+// Material's picker represents a calendar day as UTC midnight, independent of the phone's zone.
+private fun LocalDate.pickerMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun Long.pickerDay(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()

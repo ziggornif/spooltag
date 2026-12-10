@@ -37,6 +37,8 @@
     <string name="draft_from_library">Filled from the OpenPrintTag material library</string>
     <string name="draft_invalid_range">Minimum must be less than or equal to maximum.</string>
     <string name="draft_invalid_value">Invalid value</string>
+    <string name="draft_future_manufacture">Cannot be in the future</string>
+    <string name="draft_date_relation">Expiration date must be on or after the manufacture date.</string>
     <string name="draft_manufactured_summary">Manufactured on %1$s</string>
     <string name="draft_min_exceeds_max">%1$s: minimum exceeds maximum</string>
     <plurals name="draft_modified_count">

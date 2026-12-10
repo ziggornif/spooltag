@@ -7,6 +7,8 @@ import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class TagDraft(
     val baseline: Section,
@@ -51,7 +53,11 @@ data class TagDraft(
 
     fun fits(regionSize: Int, config: SpecConfig): Boolean = encodedSize(config) <= regionSize
 
-    internal fun problems(config: SpecConfig): List<DraftProblem> =
+    internal fun problems(
+        config: SpecConfig,
+        zone: ZoneId = ZoneId.systemDefault(),
+        today: LocalDate = LocalDate.now(zone),
+    ): List<DraftProblem> =
         SanityCheck.missingRequired(config.main, current).map(DraftProblem::MissingRequired) +
             SanityCheck.check(current).map { (min, max) ->
                 DraftProblem.InvalidRange(min, relationValue(min), max, relationValue(max))
@@ -60,7 +66,19 @@ data class TagDraft(
                 if (value != null && value.value !in range.first.toLong()..range.last.toLong()) {
                     DraftProblem.OutsideBounds(name, range)
                 } else null
-            }
+            } + dateProblems(zone, today)
+
+    internal fun calendarDay(name: String, zone: ZoneId): LocalDate? =
+        (current.values[name] as? FieldValue.Timestamp)?.calendarDay(zone)
+
+    private fun dateProblems(zone: ZoneId, today: LocalDate): List<DraftProblem> {
+        val manufactured = calendarDay(MANUFACTURED_DATE, zone) ?: return emptyList()
+        val expiration = calendarDay(EXPIRATION_DATE, zone)
+        return buildList {
+            if (manufactured > today) add(DraftProblem.FutureManufacture)
+            if (expiration != null && expiration < manufactured) add(DraftProblem.ExpirationBeforeManufacture)
+        }
+    }
 
     private fun relationValue(name: String): String = when (val value = current.values.getValue(name)) {
         is FieldValue.IntV -> value.value.toString()
@@ -73,6 +91,8 @@ data class TagDraft(
 }
 
 internal sealed interface DraftProblem {
+    data object FutureManufacture : DraftProblem
+    data object ExpirationBeforeManufacture : DraftProblem
     data class OutsideBounds(val field: String, val range: IntRange) : DraftProblem
     data class MissingRequired(val field: String) : DraftProblem
     data class InvalidRange(val min: String, val minValue: String, val max: String, val maxValue: String) : DraftProblem

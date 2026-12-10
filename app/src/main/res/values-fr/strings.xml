@@ -38,6 +38,8 @@
     <string name="draft_from_library">Rempli depuis la base OpenPrintTag</string>
     <string name="draft_invalid_range">Le minimum doit être inférieur ou égal au maximum.</string>
     <string name="draft_invalid_value">Valeur invalide</string>
+    <string name="draft_future_manufacture">Ne peut pas être dans le futur</string>
+    <string name="draft_date_relation">La date de péremption doit être égale ou postérieure à la date de fabrication.</string>
     <string name="draft_manufactured_summary">Fabriquée le %1$s</string>
     <string name="draft_min_exceeds_max">%1$s : le min. dépasse le max.</string>
     <plurals name="draft_modified_count">

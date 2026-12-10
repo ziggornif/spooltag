@@ -15,7 +15,10 @@ import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
-import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +62,46 @@ class DraftScreenTest {
         duration.performTextInput("0")
         duration.assert(hasText("1440"))
         assertTrue(model.review.value.canWrite)
+    }
+
+    @Test fun manufacturingDatePickerDisablesTomorrow() {
+        val tomorrow = LocalDate.now().plusDays(1)
+        val timestamp = localTimestamp(tomorrow)
+        val model = model("manufactured_date" to timestamp)
+        showEditor(model, DraftSection.DATES)
+
+        val date = tomorrow.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))
+        compose.onNodeWithText("Valider").assertIsNotEnabled()
+        assertFalse(model.review.value.canWrite)
+        compose.onNodeWithText(date).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Error, "Ne peut pas être dans le futur"),
+        ).performClick()
+        val inDialog = hasAnyAncestor(isDialog())
+        val futureDay = pickerDay(tomorrow)
+        futureDay.assertIsDisplayed().assertIsNotEnabled()
+        futureDay.performTouchInput { click() }
+        compose.onNode(hasText("Valider") and inDialog).assertIsNotEnabled()
+        assertEquals(timestamp, model.draft.value.current.values["manufactured_date"])
+    }
+
+    @Test fun expirationPickerDisablesDaysBeforeManufactureAndAllowsSameDay() {
+        val manufactured = LocalDate.of(2026, 1, 15)
+        val model = model(
+            "manufactured_date" to localTimestamp(manufactured),
+            "expiration_date" to localTimestamp(manufactured.minusDays(1)),
+        )
+        showEditor(model, DraftSection.DATES)
+
+        assertFalse(model.review.value.canWrite)
+        val hasError = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
+        compose.onNodeWithText("15/01/2026").assert(hasError)
+        compose.onNodeWithText("14/01/2026").assert(hasError).performClick()
+        val inDialog = hasAnyAncestor(isDialog())
+        pickerDay(manufactured.minusDays(1)).assertIsNotEnabled()
+        pickerDay(manufactured).assertIsEnabled().performClick()
+        compose.onNode(hasText("Valider") and inDialog).performClick()
+        assertTrue(model.review.value.canWrite)
+        assertEquals(localTimestamp(manufactured), model.draft.value.current.values["expiration_date"])
     }
 
     @Test
@@ -220,7 +263,7 @@ class DraftScreenTest {
             "tags" to FieldValue.EnumArr(listOf("matte", "silk", "transparent").map { name ->
                 tags.entries.single { it.value == name }.key
             }),
-            "manufactured_date" to FieldValue.Timestamp(Instant.parse("2026-05-03T00:00:00Z").epochSecond),
+            "manufactured_date" to localTimestamp(LocalDate.of(2026, 5, 3)),
         )
         var edited: DraftSection? = null
         show(model, onEdit = { edited = it })
@@ -302,6 +345,14 @@ class DraftScreenTest {
         compose.onNodeWithText("Tag rempli à 100\u00a0%").assertIsDisplayed()
         compose.onNodeWithText("Trop de données pour le tag : retire des champs").assertIsDisplayed()
         compose.onNodeWithText("Écrire sur un tag").assertIsNotEnabled()
+    }
+
+    private fun localTimestamp(day: LocalDate): FieldValue.Timestamp =
+        FieldValue.Timestamp(day.atStartOfDay(ZoneId.systemDefault()).toEpochSecond())
+
+    private fun pickerDay(day: LocalDate): SemanticsNodeInteraction {
+        val date = day.format(DateTimeFormatter.ofPattern(" d MMMM uuuu", Locale.FRANCE))
+        return compose.onNode(hasText(date, substring = true) and hasAnyAncestor(isDialog()))
     }
 
     private fun model(vararg values: Pair<String, FieldValue>): DraftViewModel {

@@ -5,6 +5,9 @@ import io.github.ziggornif.spooltag.opt.container.TagImage
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,6 +50,52 @@ class TagDraftTest {
         val decoded = OptRecord.parse(blank.withMain(section).image, spec).readMain().section
         assertEquals(FieldValue.IntV(600), decoded.values["max_print_temperature"])
     }
+
+    @Test
+    fun manufactureDateUsesThePhonesCalendarDay() {
+        val today = LocalDate.of(2026, 12, 10)
+        val zone = ZoneId.of("America/Los_Angeles")
+        val spec = SpecConfig.bundled()
+        val original = draft(
+            "material_class" to FieldValue.EnumV(0),
+            "manufactured_date" to timestamp("2026-12-11T07:59:59Z"),
+        )
+        assertTrue(original.problems(spec, zone, today).isEmpty())
+        val future = original.set("manufactured_date", timestamp("2026-12-11T08:00:00Z"))
+        assertEquals(listOf(DraftProblem.FutureManufacture), future.problems(spec, zone, today))
+    }
+
+    @Test
+    fun expirationMayBeOnTheSameLocalDayEvenWhenBothDatesAreInThePast() {
+        val today = LocalDate.of(2026, 12, 11)
+        val zone = ZoneId.of("America/Los_Angeles")
+        val spec = SpecConfig.bundled()
+        val sameDay = draft(
+            "material_class" to FieldValue.EnumV(0),
+            "manufactured_date" to timestamp("2026-12-11T07:59:59Z"),
+            "expiration_date" to timestamp("2026-12-10T08:00:00Z"),
+        )
+        assertTrue(sameDay.problems(spec, zone, today).isEmpty())
+        val dayBefore = sameDay.set("expiration_date", timestamp("2026-12-10T07:59:59Z"))
+        assertEquals(listOf(DraftProblem.ExpirationBeforeManufacture), dayBefore.problems(spec, zone, today))
+        assertTrue(dayBefore.set("manufactured_date", null).problems(spec, zone, today).isEmpty())
+        assertTrue(dayBefore.set("expiration_date", null).problems(spec, zone, today).isEmpty())
+    }
+
+    @Test
+    fun tagWithFutureManufactureStillDecodes() {
+        val spec = SpecConfig.bundled()
+        val future = timestamp("2099-12-31T12:00:00Z")
+        val section = draft(
+            "material_class" to FieldValue.EnumV(0),
+            "manufactured_date" to future,
+        ).current
+        val blank = OptRecord.parse(TagImage.initialize(spec, 312, 32), spec)
+        val decoded = OptRecord.parse(blank.withMain(section).image, spec).readMain().section
+        assertEquals(future, decoded.values["manufactured_date"])
+    }
+
+    private fun timestamp(iso: String) = FieldValue.Timestamp(Instant.parse(iso).epochSecond)
 
     private fun assertBounds(field: String, value: Long, expected: IntRange?) {
         val draft = draft("material_class" to FieldValue.EnumV(0), field to FieldValue.IntV(value))
