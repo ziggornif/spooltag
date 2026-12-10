@@ -1,5 +1,7 @@
 package io.github.ziggornif.spooltag.draft
 
+import io.github.ziggornif.spooltag.opt.container.OptRecord
+import io.github.ziggornif.spooltag.opt.container.TagImage
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
@@ -9,6 +11,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TagDraftTest {
+    @Test
+    fun temperatureBoundsAreInclusive() {
+        val fields = listOf(
+            "min_print_temperature", "max_print_temperature", "preheat_temperature",
+            "min_bed_temperature", "max_bed_temperature", "min_chamber_temperature",
+            "max_chamber_temperature", "chamber_temperature", "drying_temperature",
+        )
+        for (field in fields) {
+            for (value in listOf(0L, 500L)) assertBounds(field, value, null)
+            for (value in listOf(-1L, 501L)) assertBounds(field, value, 0..500)
+        }
+    }
+
+    @Test
+    fun dryingTimeBoundsAreInclusive() {
+        for (value in listOf(1L, 1440L)) assertBounds("drying_time", value, null)
+        for (value in listOf(0L, 1441L)) assertBounds("drying_time", value, 1..1440)
+    }
+
+    @Test
+    fun otherIntegersRemainUnbounded() {
+        assertBounds("gtin", 1234567890123, null)
+        assertBounds("hardness_shore_a", 9999, null)
+    }
+
+    @Test
+    fun tagOutsideDraftBoundsStillDecodes() {
+        val spec = SpecConfig.bundled()
+        val section = draft(
+            "material_class" to FieldValue.EnumV(0),
+            "max_print_temperature" to FieldValue.IntV(600),
+        ).current
+        val blank = OptRecord.parse(TagImage.initialize(spec, 312, 32), spec)
+        val decoded = OptRecord.parse(blank.withMain(section).image, spec).readMain().section
+        assertEquals(FieldValue.IntV(600), decoded.values["max_print_temperature"])
+    }
+
+    private fun assertBounds(field: String, value: Long, expected: IntRange?) {
+        val draft = draft("material_class" to FieldValue.EnumV(0), field to FieldValue.IntV(value))
+        assertEquals(
+            "$field = $value",
+            listOfNotNull(expected?.let { DraftProblem.OutsideBounds(field, it) }),
+            draft.problems(SpecConfig.bundled()),
+        )
+    }
+
     @Test
     fun noDeviationInitially() {
         assertTrue(draft("material_name" to FieldValue.Str("PLA")).deviations().isEmpty())

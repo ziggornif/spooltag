@@ -46,6 +46,7 @@
     <string name="draft_no_properties">None</string>
     <string name="draft_nozzle_summary">Nozzle %1$s</string>
     <string name="draft_out_of_range">Value out of range</string>
+    <string name="draft_field_bounds">Between %1$d and %2$d %3$s</string>
     <string name="draft_range_relation">%1$s (%2$s) must be ≤ %3$s (%4$s)</string>
     <string name="draft_required_field">Required field missing: %1$s</string>
     <string name="draft_reset">Reset</string>

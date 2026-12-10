@@ -55,6 +55,11 @@ data class TagDraft(
         SanityCheck.missingRequired(config.main, current).map(DraftProblem::MissingRequired) +
             SanityCheck.check(current).map { (min, max) ->
                 DraftProblem.InvalidRange(min, relationValue(min), max, relationValue(max))
+            } + draftFieldBounds.mapNotNull { (name, range) ->
+                val value = current.values[name] as? FieldValue.IntV
+                if (value != null && value.value !in range.first.toLong()..range.last.toLong()) {
+                    DraftProblem.OutsideBounds(name, range)
+                } else null
             }
 
     private fun relationValue(name: String): String = when (val value = current.values.getValue(name)) {
@@ -68,6 +73,7 @@ data class TagDraft(
 }
 
 internal sealed interface DraftProblem {
+    data class OutsideBounds(val field: String, val range: IntRange) : DraftProblem
     data class MissingRequired(val field: String) : DraftProblem
     data class InvalidRange(val min: String, val minValue: String, val max: String, val maxValue: String) : DraftProblem
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
+import io.github.ziggornif.spooltag.draft.draftFieldBounds
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -115,9 +116,16 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                 ?: value?.let { field.display(it, locale, resources) }.orEmpty()
             val colors = MaterialTheme.colorScheme
             val accent = SpoolTagTheme.colors.accentText
+            val digitLimit = draftFieldBounds[name]?.last?.toString()?.length
             OutlinedTextField(
                 value = text,
-                onValueChange = { viewModel.editText(name, it, locale) },
+                onValueChange = { proposed ->
+                    val digits = proposed.count(Char::isDigit)
+                    // Existing tags can have longer values. Allow deleting digits from them.
+                    if (digitLimit == null || digits <= digitLimit || digits < text.count(Char::isDigit)) {
+                        viewModel.editText(name, proposed, locale)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(title) },
                 singleLine = true,

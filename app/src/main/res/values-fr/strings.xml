@@ -48,6 +48,7 @@
     <string name="draft_no_properties">Aucune</string>
     <string name="draft_nozzle_summary">Buse %1$s</string>
     <string name="draft_out_of_range">Valeur hors limites</string>
+    <string name="draft_field_bounds">Entre %1$d et %2$d %3$s</string>
     <string name="draft_range_relation">%1$s (%2$s) doit être ≤ %3$s (%4$s)</string>
     <string name="draft_required_field">Champ obligatoire manquant : %1$s</string>
     <string name="draft_reset">Rétablir</string>

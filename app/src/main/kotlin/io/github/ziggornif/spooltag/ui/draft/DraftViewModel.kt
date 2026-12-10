@@ -105,8 +105,17 @@ class DraftViewModel(
             }
             null
         }
-        val issues = current.problems(config).map { problem ->
+        val issues = current.problems(config).mapNotNull { problem ->
             when (problem) {
+                is DraftProblem.OutsideBounds -> {
+                    if (problem.field !in errors) {
+                        errors = errors + (problem.field to UiText.Res(
+                            R.string.draft_field_bounds, problem.range.first, problem.range.last,
+                            checkNotNull(fieldUnit(problem.field)),
+                        ))
+                    }
+                    null
+                }
                 is DraftProblem.MissingRequired -> DraftIssue(
                     setOf(problem.field),
                     UiText.Res(R.string.draft_required_field, fieldNameText(problem.field)),

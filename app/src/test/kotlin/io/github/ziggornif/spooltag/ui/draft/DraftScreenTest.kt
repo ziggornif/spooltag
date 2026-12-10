@@ -33,6 +33,34 @@ import org.robolectric.annotation.GraphicsMode
 class DraftScreenTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun temperatureBoundsApplyToUnchangedValuesAndIgnoreExtraDigits() {
+        val model = model("max_print_temperature" to FieldValue.IntV(600))
+        showEditor(model)
+        val max = compose.onNodeWithText("Max (°C)")
+        val confirm = compose.onNodeWithText("Valider")
+        max.assert(hasText("600"))
+        max.assert(hasText("Entre 0 et 500 °C"))
+        confirm.assertIsNotEnabled()
+        max.performTextReplacement("500")
+        max.performTextInput("0")
+        max.assert(hasText("500"))
+        confirm.assertIsEnabled()
+        assertTrue(model.review.value.canWrite)
+    }
+
+    @Test fun dryingTimeRejectsOutOfBoundsAndIgnoresFifthDigit() {
+        val model = model("drying_time" to FieldValue.IntV(60))
+        showEditor(model, DraftSection.SECHAGE)
+        val duration = compose.onNodeWithText("Durée de séchage (min)")
+        duration.performTextReplacement("1441")
+        duration.assert(hasText("Entre 1 et 1440 min"))
+        assertFalse(model.review.value.canWrite)
+        duration.performTextReplacement("1440")
+        duration.performTextInput("0")
+        duration.assert(hasText("1440"))
+        assertTrue(model.review.value.canWrite)
+    }
+
     @Test fun editingShowsDeviationMarker() {
         val model = model("max_print_temperature" to FieldValue.IntV(220))
         showEditor(model)
@@ -250,7 +278,7 @@ class DraftScreenTest {
         }
     }
 
-    private fun showEditor(model: DraftViewModel) {
-        compose.setContent { SpoolTagTheme { SectionEditScreen(model, DraftSection.TEMPERATURES) {} } }
+    private fun showEditor(model: DraftViewModel, section: DraftSection = DraftSection.TEMPERATURES) {
+        compose.setContent { SpoolTagTheme { SectionEditScreen(model, section) {} } }
     }
 }

@@ -1,8 +1,11 @@
 package io.github.ziggornif.spooltag.ui.draft
 
 import android.app.Application
+import io.github.ziggornif.spooltag.data.DraftMapper
 import io.github.ziggornif.spooltag.data.SnapshotFixture
+import io.github.ziggornif.spooltag.draft.DraftProblem
 import io.github.ziggornif.spooltag.draft.DraftSection
+import io.github.ziggornif.spooltag.draft.TagDraft
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import java.util.Locale
@@ -16,6 +19,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR")
 class DraftViewModelTest : SnapshotFixture() {
+    @Test fun allSnapshotMaterialsPassDraftBounds() {
+        val spec = SpecConfig.bundled()
+        val materials = repository.materials(null, "", limit = Int.MAX_VALUE)
+        val brands = repository.brands("").associateBy { it.slug }
+        assertTrue(materials.isNotEmpty())
+        for (material in materials) {
+            for (pkg in listOf(null) + repository.packages(material.slug)) {
+                val section = DraftMapper.toSection(material, pkg, brands.getValue(material.brandSlug).name, spec)
+                val errors = TagDraft(section, section).problems(spec).filterIsInstance<DraftProblem.OutsideBounds>()
+                assertTrue("${material.slug} / ${pkg?.slug}: $errors", errors.isEmpty())
+            }
+        }
+    }
+
     @Test fun invalidFieldBlocksWriteUntilReset() {
         val spec = SpecConfig.bundled()
         val initial = loadDraft(repository, spec, ASA, repository.packages(ASA).single().slug)
