@@ -68,3 +68,35 @@ Acceptance:
 - Unit tests: colour input filtering (paste of `#FF8000AA11` keeps `#FF8000AA`, `zz` ignored); manufactured today accepted, tomorrow rejected; expiration same day accepted, day before rejected, only one of the two set accepted; decoding a tag with a future manufacturing date still succeeds.
 - Compose test: the manufacturing date picker does not allow selecting tomorrow.
 - Strings in EN and FR. `./gradlew build` green.
+
+## Task F4: bounds on every measurement
+
+Owner decision (2026-12-10): every measurement shown in the editors gets a maximum. Same mechanism as F1 (one bounds table in the draft layer, input capped to the digits of the max, field error that blocks writing, reading never fails). Number fields cap the integer part to the digits of the max and keep the existing decimal handling.
+
+| Field | Range | Database today |
+| --- | --- | --- |
+| `nominal_netto_full_weight`, `actual_netto_full_weight` | 1 … 20 000 g | 15 … 15 000 |
+| `empty_container_weight` | 1 … 5 000 g | 39.5 … 1 050 |
+| `nominal_full_length`, `actual_full_length` | 1 … 10 000 000 mm (10 km) | 101 010 … 684 462 |
+| `container_width`, `container_outer_diameter`, `container_inner_diameter`, `container_hole_diameter` | 1 … 1 000 mm | 30 … 390 |
+| `density` | 0.1 … 10 g/cm³ | 0.43 … 4.12 |
+| `filament_diameter` | 1 … 5 mm | 1.73 … 3 |
+| `min_nozzle_diameter` | 0.1 … 5 mm | 0.2 … 0.4 |
+| `hardness_shore_a`, `hardness_shore_d` | 0 … 100 (Shore scale) | 30 … 100 |
+| `transmission_distance` | 0.1 … 100 | 0.1 … 100 |
+| `primary_color_lab` | L* 0 … 100, a* and b* −150 … 150 (spec bounds) | — |
+
+The bounds table must hold decimal ranges (the F1 `IntRange` table becomes a numeric range type); keep the F1 values unchanged.
+
+Tracking update (`ui/tag/AuxEditScreen.kt`):
+- `consumed_weight` entered or computed from a weighing must be between 0 and the spool's full weight (`actual_netto_full_weight`, else `nominal_netto_full_weight`, when one is present). A weighing that would give a negative remaining weight is refused with a field error.
+
+Not bounded: SLA fields (not shown in the editors), `gtin` (identifier, already validated as such), `purchase_price`.
+
+The existing nominal ≤ actual relation checks (ported from the official `opt_check.py`) stay as they are.
+
+Acceptance:
+- Unit tests: lower and upper bound accepted, just outside rejected, for each row above; LAB components checked separately.
+- Unit test: every material and package in the bundled test snapshot passes all bounds.
+- Unit test: consumed weight above the full weight, or negative, is refused; equal to the full weight is accepted.
+- Strings in EN and FR. `./gradlew build` green.
