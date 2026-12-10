@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.draft.EXPIRATION_DATE
 import io.github.ziggornif.spooltag.draft.MANUFACTURED_DATE
-import io.github.ziggornif.spooltag.draft.calendarDay
+import io.github.ziggornif.spooltag.draft.utcDay
 import io.github.ziggornif.spooltag.draft.draftFieldBounds
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
@@ -65,9 +65,6 @@ internal fun filterRgbaInput(text: String): String =
     (if (text.startsWith('#')) "#" else "") +
         text.asSequence().filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
             .take(8).joinToString("")
-
-private fun timestampZone(name: String): ZoneId =
-    if (name == MANUFACTURED_DATE || name == EXPIRATION_DATE) ZoneId.systemDefault() else ZoneOffset.UTC
 
 internal fun dateFormat(locale: Locale, zone: ZoneId = ZoneOffset.UTC): DateTimeFormatter {
     val formatter = if (locale.language == "fr") DateTimeFormatter.ofPattern("dd/MM/uuuu", locale)
@@ -111,7 +108,7 @@ internal fun FieldDef.display(value: FieldValue?, locale: Locale, resources: Res
     is FieldValue.Bool -> resources.getString(if (value.value) R.string.common_yes else R.string.common_no)
     is FieldValue.EnumV -> enumText(value.value, locale, resources)
     is FieldValue.EnumArr -> value.values.joinToString(", ", transform = { enumText(it, locale, resources) })
-    is FieldValue.Timestamp -> dateFormat(locale, timestampZone(name)).format(Instant.ofEpochSecond(value.value))
+    is FieldValue.Timestamp -> dateFormat(locale).format(Instant.ofEpochSecond(value.value))
     is FieldValue.Rgba -> value.displayHex()
     is FieldValue.Lab -> "${formatNumber(value.l, locale)} ; ${formatNumber(value.a, locale)} ; ${formatNumber(value.b, locale)}"
     is FieldValue.UuidV -> value.value.toString()
@@ -129,15 +126,13 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
     when (field.type) {
         FieldType.ENUM, FieldType.ENUM_ARRAY -> EnumEditor(field, value, title) { viewModel.set(name, it) }
         FieldType.TIMESTAMP -> {
-            val zone = timestampZone(name)
             val fieldError = review.fieldErrors[name]?.asString()
             val relationError = review.issues.firstOrNull { name in it.fields }?.message?.asString()
             TimestampEditor(
                 value as? FieldValue.Timestamp,
                 title,
-                zone = zone,
-                earliest = if (name == EXPIRATION_DATE) review.draft.calendarDay(MANUFACTURED_DATE, zone) else null,
-                latest = if (name == MANUFACTURED_DATE) LocalDate.now(zone) else null,
+                earliest = if (name == EXPIRATION_DATE) review.draft.utcDay(MANUFACTURED_DATE) else null,
+                latest = if (name == MANUFACTURED_DATE) LocalDate.now(ZoneId.systemDefault()) else null,
                 errorMessage = fieldError ?: relationError,
             ) { viewModel.set(name, it) }
             fieldError?.let { DraftError(it) }
@@ -257,7 +252,6 @@ internal fun TimestampEditor(
     value: FieldValue.Timestamp?,
     title: String,
     clearable: Boolean = true,
-    zone: ZoneId = ZoneOffset.UTC,
     earliest: LocalDate? = null,
     latest: LocalDate? = null,
     errorMessage: String? = null,
@@ -277,7 +271,7 @@ internal fun TimestampEditor(
                     contentColor = if (errorMessage != null) MaterialTheme.colorScheme.error else accent,
                 ),
             ) {
-                Text(value?.let { dateFormat(locale, zone).format(Instant.ofEpochSecond(it.value)) }
+                Text(value?.let { dateFormat(locale).format(Instant.ofEpochSecond(it.value)) }
                     ?: stringResource(R.string.common_choose))
             }
             if (value != null && clearable) {
@@ -297,17 +291,17 @@ internal fun TimestampEditor(
                     (earliest == null || year >= earliest.year) && (latest == null || year <= latest.year)
             }
         }
-        val currentDay = value?.calendarDay(zone)?.takeIf { it.year in DatePickerDefaults.YearRange }
+        val currentDay = value?.utcDay()?.takeIf { it.year in DatePickerDefaults.YearRange }
         val currentMillis = currentDay?.pickerMillis()
         val state = rememberDatePickerState(
             initialSelectedDateMillis = currentMillis?.takeIf(selectableDates::isSelectableDate),
-            initialDisplayedMonthMillis = currentMillis ?: LocalDate.now(zone).let { today ->
+            initialDisplayedMonthMillis = currentMillis ?: (latest ?: LocalDate.now(ZoneOffset.UTC)).let { today ->
                 if (earliest != null) maxOf(earliest, today) else today
             }
                 .takeIf { it.year in DatePickerDefaults.YearRange }?.pickerMillis(),
             selectableDates = selectableDates,
         )
-        val selected = state.selectedDateMillis?.takeIf(selectableDates::isSelectableDate)?.pickerDay()
+        val selected = state.selectedDateMillis?.takeIf(selectableDates::isSelectableDate)
         DatePickerDialog(
             onDismissRequest = { expanded = false },
             confirmButton = {
@@ -315,11 +309,7 @@ internal fun TimestampEditor(
                     enabled = selected != null,
                     colors = textButtonColors,
                     onClick = {
-                        selected?.let { day ->
-                            val timestamp = if (day == currentDay) value
-                            else FieldValue.Timestamp(day.atStartOfDay(zone).toEpochSecond())
-                            change(timestamp)
-                        }
+                        selected?.let { change(FieldValue.Timestamp(it / 1000)) }
                         expanded = false
                     },
                 ) { Text(stringResource(R.string.common_confirm)) }

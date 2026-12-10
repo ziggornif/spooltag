@@ -52,34 +52,33 @@ class TagDraftTest {
     }
 
     @Test
-    fun manufactureDateUsesThePhonesCalendarDay() {
-        val today = LocalDate.of(2026, 12, 10)
-        val zone = ZoneId.of("America/Los_Angeles")
+    fun utcManufactureDayIsComparedWithLocalToday() {
+        val now = Instant.parse("2026-12-11T07:59:59Z")
+        val today = now.atZone(ZoneId.of("America/Los_Angeles")).toLocalDate()
         val spec = SpecConfig.bundled()
         val original = draft(
             "material_class" to FieldValue.EnumV(0),
-            "manufactured_date" to timestamp("2026-12-11T07:59:59Z"),
+            "manufactured_date" to timestamp("2026-12-10T23:59:59Z"),
         )
-        assertTrue(original.problems(spec, zone, today).isEmpty())
-        val future = original.set("manufactured_date", timestamp("2026-12-11T08:00:00Z"))
-        assertEquals(listOf(DraftProblem.FutureManufacture), future.problems(spec, zone, today))
+        assertTrue(original.problems(spec, today).isEmpty())
+        val future = original.set("manufactured_date", FieldValue.Timestamp(now.epochSecond))
+        assertEquals(listOf(DraftProblem.FutureManufacture), future.problems(spec, today))
     }
 
     @Test
-    fun expirationMayBeOnTheSameLocalDayEvenWhenBothDatesAreInThePast() {
+    fun expirationMayBeOnTheSameUtcDayEvenWhenBothDatesAreInThePast() {
         val today = LocalDate.of(2026, 12, 11)
-        val zone = ZoneId.of("America/Los_Angeles")
         val spec = SpecConfig.bundled()
         val sameDay = draft(
             "material_class" to FieldValue.EnumV(0),
-            "manufactured_date" to timestamp("2026-12-11T07:59:59Z"),
-            "expiration_date" to timestamp("2026-12-10T08:00:00Z"),
+            "manufactured_date" to timestamp("2026-12-10T23:59:59Z"),
+            "expiration_date" to timestamp("2026-12-10T00:00:00Z"),
         )
-        assertTrue(sameDay.problems(spec, zone, today).isEmpty())
-        val dayBefore = sameDay.set("expiration_date", timestamp("2026-12-10T07:59:59Z"))
-        assertEquals(listOf(DraftProblem.ExpirationBeforeManufacture), dayBefore.problems(spec, zone, today))
-        assertTrue(dayBefore.set("manufactured_date", null).problems(spec, zone, today).isEmpty())
-        assertTrue(dayBefore.set("expiration_date", null).problems(spec, zone, today).isEmpty())
+        assertTrue(sameDay.problems(spec, today).isEmpty())
+        val dayBefore = sameDay.set("expiration_date", timestamp("2026-12-09T23:59:59Z"))
+        assertEquals(listOf(DraftProblem.ExpirationBeforeManufacture), dayBefore.problems(spec, today))
+        assertTrue(dayBefore.set("manufactured_date", null).problems(spec, today).isEmpty())
+        assertTrue(dayBefore.set("expiration_date", null).problems(spec, today).isEmpty())
     }
 
     @Test

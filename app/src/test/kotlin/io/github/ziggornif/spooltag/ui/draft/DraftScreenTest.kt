@@ -16,9 +16,10 @@ import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import io.github.ziggornif.spooltag.ui.theme.SpoolTagTheme
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +67,7 @@ class DraftScreenTest {
 
     @Test fun manufacturingDatePickerDisablesTomorrow() {
         val tomorrow = LocalDate.now().plusDays(1)
-        val timestamp = localTimestamp(tomorrow)
+        val timestamp = utcTimestamp(tomorrow)
         val model = model("manufactured_date" to timestamp)
         showEditor(model, DraftSection.DATES)
 
@@ -87,8 +88,8 @@ class DraftScreenTest {
     @Test fun expirationPickerDisablesDaysBeforeManufactureAndAllowsSameDay() {
         val manufactured = LocalDate.of(2026, 1, 15)
         val model = model(
-            "manufactured_date" to localTimestamp(manufactured),
-            "expiration_date" to localTimestamp(manufactured.minusDays(1)),
+            "manufactured_date" to utcTimestamp(manufactured),
+            "expiration_date" to utcTimestamp(manufactured.minusDays(1)),
         )
         showEditor(model, DraftSection.DATES)
 
@@ -101,7 +102,26 @@ class DraftScreenTest {
         pickerDay(manufactured).assertIsEnabled().performClick()
         compose.onNode(hasText("Valider") and inDialog).performClick()
         assertTrue(model.review.value.canWrite)
-        assertEquals(localTimestamp(manufactured), model.draft.value.current.values["expiration_date"])
+        assertEquals(utcTimestamp(manufactured), model.draft.value.current.values["expiration_date"])
+    }
+
+    @Test fun manufacturingPickerDisplaysAndStoresUtcDaysInANonUtcZone() {
+        val previousZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+            val initial = LocalDate.of(2026, 1, 14)
+            val selected = initial.plusDays(1)
+            val model = model("manufactured_date" to utcTimestamp(initial))
+            showEditor(model, DraftSection.DATES)
+
+            compose.onNodeWithText("14/01/2026").performClick()
+            pickerDay(selected).performClick()
+            compose.onNode(hasText("Valider") and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithText("15/01/2026").assertIsDisplayed()
+            assertEquals(utcTimestamp(selected), model.draft.value.current.values["manufactured_date"])
+        } finally {
+            TimeZone.setDefault(previousZone)
+        }
     }
 
     @Test
@@ -263,7 +283,7 @@ class DraftScreenTest {
             "tags" to FieldValue.EnumArr(listOf("matte", "silk", "transparent").map { name ->
                 tags.entries.single { it.value == name }.key
             }),
-            "manufactured_date" to localTimestamp(LocalDate.of(2026, 5, 3)),
+            "manufactured_date" to utcTimestamp(LocalDate.of(2026, 5, 3)),
         )
         var edited: DraftSection? = null
         show(model, onEdit = { edited = it })
@@ -347,8 +367,8 @@ class DraftScreenTest {
         compose.onNodeWithText("Écrire sur un tag").assertIsNotEnabled()
     }
 
-    private fun localTimestamp(day: LocalDate): FieldValue.Timestamp =
-        FieldValue.Timestamp(day.atStartOfDay(ZoneId.systemDefault()).toEpochSecond())
+    private fun utcTimestamp(day: LocalDate): FieldValue.Timestamp =
+        FieldValue.Timestamp(day.atStartOfDay(ZoneOffset.UTC).toEpochSecond())
 
     private fun pickerDay(day: LocalDate): SemanticsNodeInteraction {
         val date = day.format(DateTimeFormatter.ofPattern(" d MMMM uuuu", Locale.FRANCE))

@@ -55,8 +55,7 @@ data class TagDraft(
 
     internal fun problems(
         config: SpecConfig,
-        zone: ZoneId = ZoneId.systemDefault(),
-        today: LocalDate = LocalDate.now(zone),
+        today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
     ): List<DraftProblem> =
         SanityCheck.missingRequired(config.main, current).map(DraftProblem::MissingRequired) +
             SanityCheck.check(current).map { (min, max) ->
@@ -66,14 +65,14 @@ data class TagDraft(
                 if (value != null && value.value !in range.first.toLong()..range.last.toLong()) {
                     DraftProblem.OutsideBounds(name, range)
                 } else null
-            } + dateProblems(zone, today)
+            } + dateProblems(today)
 
-    internal fun calendarDay(name: String, zone: ZoneId): LocalDate? =
-        (current.values[name] as? FieldValue.Timestamp)?.calendarDay(zone)
+    internal fun utcDay(name: String): LocalDate? =
+        (current.values[name] as? FieldValue.Timestamp)?.utcDay()
 
-    private fun dateProblems(zone: ZoneId, today: LocalDate): List<DraftProblem> {
-        val manufactured = calendarDay(MANUFACTURED_DATE, zone) ?: return emptyList()
-        val expiration = calendarDay(EXPIRATION_DATE, zone)
+    private fun dateProblems(today: LocalDate): List<DraftProblem> {
+        val manufactured = utcDay(MANUFACTURED_DATE) ?: return emptyList()
+        val expiration = utcDay(EXPIRATION_DATE)
         return buildList {
             if (manufactured > today) add(DraftProblem.FutureManufacture)
             if (expiration != null && expiration < manufactured) add(DraftProblem.ExpirationBeforeManufacture)
