@@ -48,3 +48,23 @@ Acceptance:
 - Unit tests for the colour conversion (hex ↔ HSV ↔ RGBA bytes, 3 vs 4 bytes, round trip on existing values).
 - Compose test: open the picker on `primary_color`, pick a preset, confirm, the field shows the new hex and the draft holds the value; Cancel leaves the value unchanged; Clear removes it.
 - `./gradlew build` green.
+
+## Task F3: colour input cap and date checks
+
+Owner feedback (2026-12-10): the colour text field accepts any length, the manufacturing date can be in the future, and the expiration date can be before the manufacturing date.
+
+Colour fields (`color_rgba`):
+- The text field only accepts an optional leading `#` followed by at most 8 hex characters. Other characters and characters past the limit are ignored as they are typed or pasted (same approach as the digit cap in F1).
+- 6 or 8 hex characters stay the only valid values; 1–5 or 7 characters keep the existing invalid-value error.
+
+Dates (`manufactured_date`, `expiration_date`), compared as calendar days in the phone's time zone:
+- `manufactured_date` must not be after today. The date picker disables future days; a value already in the draft that is after today is a field error ("Cannot be in the future" / "Ne peut pas être dans le futur") and blocks writing.
+- `expiration_date` must not be before `manufactured_date` when both are set. The picker for `expiration_date` disables days before the manufacturing date; a draft that breaks the rule shows a relation issue on both fields, like the existing min ≤ max check, and blocks writing. Same day is allowed.
+- An expiration date in the past is allowed (expired spools exist).
+- Reading a tag never fails on these rules; they only apply to the draft being written, as in F1.
+- These are app rules in the draft layer, not in `opt-core`.
+
+Acceptance:
+- Unit tests: colour input filtering (paste of `#FF8000AA11` keeps `#FF8000AA`, `zz` ignored); manufactured today accepted, tomorrow rejected; expiration same day accepted, day before rejected, only one of the two set accepted; decoding a tag with a future manufacturing date still succeeds.
+- Compose test: the manufacturing date picker does not allow selecting tomorrow.
+- Strings in EN and FR. `./gradlew build` green.
