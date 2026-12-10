@@ -10,8 +10,11 @@ import io.github.ziggornif.spooltag.draft.EXPIRATION_DATE
 import io.github.ziggornif.spooltag.draft.MANUFACTURED_DATE
 import io.github.ziggornif.spooltag.draft.PRIMARY_COLOR_LAB
 import io.github.ziggornif.spooltag.draft.TagDraft
+import io.github.ziggornif.spooltag.draft.filterGtinInput
 import io.github.ziggornif.spooltag.draft.labChromaticBounds
 import io.github.ziggornif.spooltag.draft.labLightnessBounds
+import io.github.ziggornif.spooltag.draft.takeUtf8Bytes
+import io.github.ziggornif.spooltag.draft.textByteLimit
 import io.github.ziggornif.spooltag.opt.section.FieldValidationException
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldType
@@ -65,7 +68,11 @@ class DraftViewModel(
 
     fun editText(name: String, proposed: String, locale: Locale) {
         val field = checkNotNull(config.main.byName(name))
-        val text = if (field.type == FieldType.COLOR_RGBA) filterRgbaInput(proposed) else proposed
+        val text = when {
+            field.type == FieldType.COLOR_RGBA -> filterRgbaInput(proposed)
+            name == "gtin" -> filterGtinInput(proposed)
+            else -> field.textByteLimit?.let { proposed.takeUtf8Bytes(it) } ?: proposed
+        }
         inputs = inputs + (name to text)
         val value = parseField(field.type, text, locale)
         if (value == null && text.isNotBlank()) {

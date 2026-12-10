@@ -57,12 +57,40 @@ class DraftViewModelTest : SnapshotFixture() {
         }
     }
 
+    @Test fun materialNamePasteStopsAtTheLastWholeUtf8Character() {
+        val spec = SpecConfig.bundled()
+        val model = DraftViewModel(loadDraft(repository, spec, ASA, null), spec)
+        val field = "material_name"
+
+        model.editText(field, "é".repeat(32), Locale.FRANCE)
+        val expected = "é".repeat(31)
+        assertEquals(62, expected.encodeToByteArray().size)
+        assertEquals(expected, model.review.value.inputs[field])
+        assertEquals(FieldValue.Str(expected), model.draft.value.current.values[field])
+        assertFalse(field in model.review.value.fieldErrors)
+
+        val prefix = "A".repeat(60)
+        model.editText(field, prefix + "😀B", Locale.FRANCE)
+        assertEquals(prefix, model.review.value.inputs[field])
+    }
+
+    @Test fun gtinPasteKeepsOnlyTheFirstFourteenDigits() {
+        val spec = SpecConfig.bundled()
+        val model = DraftViewModel(loadDraft(repository, spec, ASA, null), spec)
+        val field = "gtin"
+
+        model.editText(field, "X1234abc567890123456", Locale.FRANCE)
+        assertEquals("12345678901234", model.review.value.inputs[field])
+        assertEquals(FieldValue.IntV(12345678901234), model.draft.value.current.values[field])
+        assertTrue(model.review.value.canWrite)
+    }
+
     @Test fun invalidFieldBlocksWriteUntilReset() {
         val spec = SpecConfig.bundled()
         val initial = loadDraft(repository, spec, ASA, repository.packages(ASA).single().slug)
         val model = DraftViewModel(initial, spec)
         assertTrue(model.review.value.canWrite)
-        model.editText("material_name", "a".repeat(100), Locale.FRANCE)
+        model.set("material_name", FieldValue.Str("a".repeat(100)))
         assertFalse(model.review.value.canWrite)
         assertNull(model.review.value.size)
         assertEquals(setOf("material_name"), model.review.value.fieldErrors.keys)

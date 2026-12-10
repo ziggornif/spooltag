@@ -44,7 +44,9 @@ import io.github.ziggornif.spooltag.draft.PRIMARY_COLOR_LAB
 import io.github.ziggornif.spooltag.draft.draftFieldBounds
 import io.github.ziggornif.spooltag.draft.labChromaticBounds
 import io.github.ziggornif.spooltag.draft.labLightnessBounds
+import io.github.ziggornif.spooltag.draft.textByteLimit
 import io.github.ziggornif.spooltag.draft.utcDay
+import io.github.ziggornif.spooltag.draft.utf8Length
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -173,6 +175,7 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
             val colors = MaterialTheme.colorScheme
             val accent = SpoolTagTheme.colors.accentText
             val digitLimit = draftFieldBounds[name]?.endInclusive?.toInt()?.toString()?.length
+            val byteLimit = field.textByteLimit
             var pickerOpen by rememberSaveable { mutableStateOf(false) }
             OutlinedTextField(
                 value = text,
@@ -208,6 +211,12 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                     errorContainerColor = colors.surfaceVariant,
                 ),
                 supportingText = when {
+                    byteLimit != null -> ({
+                        Column {
+                            if (error != null) Text(error.asString())
+                            Text(stringResource(R.string.field_byte_counter, text.utf8Length(), byteLimit))
+                        }
+                    })
                     error != null -> ({ Text(error.asString()) })
                     field.type == FieldType.COLOR_LAB -> ({ Text(stringResource(R.string.field_lab_hint)) })
                     else -> null

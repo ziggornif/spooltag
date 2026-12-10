@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="field_byte_counter">%1$d/%2$d</string>
     <string name="country_search">Rechercher un pays</string>
     <string name="country_name_with_code">%1$s (%2$s)</string>
     <string name="app_name">SpoolTag</string>
@@ -404,16 +405,6 @@
     <string name="tag_invalid_currency">Saisis un code de devise à trois lettres</string>
     <string name="tag_invalid_price">Saisis un prix valide</string>
     <string name="tag_invalid_weight">Saisis un poids valide</string>
-    <plurals name="tag_location_counter">
-        <item quantity="one">%1$s / %2$s</item>
-        <item quantity="many">%1$s / %2$s</item>
-        <item quantity="other">%1$s / %2$s</item>
-    </plurals>
-    <plurals name="tag_location_limit_count">
-        <item quantity="one">%1$s octet maximum</item>
-        <item quantity="many">%1$s octets maximum</item>
-        <item quantity="other">%1$s octets maximum</item>
-    </plurals>
     <string name="tag_locked">Verrouillé</string>
     <string name="tag_manufactured_on">Fabriquée le</string>
     <string name="tag_material">Matériau</string>

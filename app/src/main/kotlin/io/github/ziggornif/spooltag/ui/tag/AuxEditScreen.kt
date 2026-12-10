@@ -22,13 +22,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.draft.ConsumedWeightProblem
 import io.github.ziggornif.spooltag.draft.consumedWeightProblem
-import io.github.ziggornif.spooltag.R
+import io.github.ziggornif.spooltag.draft.takeUtf8Bytes
+import io.github.ziggornif.spooltag.draft.textByteLimit
+import io.github.ziggornif.spooltag.draft.utf8Length
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.opt.section.Section
 import io.github.ziggornif.spooltag.opt.spec.FieldType
@@ -163,6 +165,7 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
             for (name in if (purchaseExpanded) listOf("storage_location", "purchase_price", "purchase_currency")
                 else listOf("storage_location")) {
                 val field = checkNotNull(spec.aux.byName(name))
+                val byteLimit = field.textByteLimit
                 val initial = original[name]
                 var text by remember(content) {
                     mutableStateOf(when (initial) {
@@ -170,22 +173,17 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
                         else -> weight(initial)?.let { formatNumber(it, locale) }.orEmpty()
                     })
                 }
-                val message = when (name) {
-                    "storage_location" -> pluralStringResource(R.plurals.tag_location_limit_count, 8, formatNumber(8, locale))
-                    "purchase_currency" -> stringResource(R.string.tag_invalid_currency)
-                    else -> stringResource(R.string.tag_invalid_price)
-                }
+                val message = if (name in errors) {
+                    stringResource(if (name == "purchase_currency") R.string.tag_invalid_currency else R.string.tag_invalid_price)
+                } else null
                 AuxTextField(if (name == "storage_location") stringResource(R.string.tag_optional_location) else fieldName(name),
-                    text, message.takeIf { name in errors },
+                    text, message,
                     if (field.type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text,
-                    counter = if (name == "storage_location") pluralStringResource(
-                        R.plurals.tag_location_counter, text.encodeToByteArray().size,
-                        formatNumber(text.encodeToByteArray().size, locale), formatNumber(8, locale),
-                    ) else null,
+                    counter = byteLimit?.let { stringResource(R.string.field_byte_counter, text.utf8Length(), it) },
                 ) { newText ->
-                    text = newText
+                    text = byteLimit?.let { newText.takeUtf8Bytes(it) } ?: newText
                     when (name) {
-                        "storage_location" -> change(name, FieldValue.Str(text), text.encodeToByteArray().size <= 8)
+                        "storage_location" -> change(name, FieldValue.Str(text), true)
                         "purchase_currency" -> change(name, FieldValue.Str(text.uppercase()),
                             text.isEmpty() || text.matches(Regex("[A-Za-z]{3}")))
                         else -> {

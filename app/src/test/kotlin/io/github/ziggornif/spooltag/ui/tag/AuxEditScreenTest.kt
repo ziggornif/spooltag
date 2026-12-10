@@ -110,6 +110,17 @@ class AuxEditScreenTest {
         }
     }
 
+    @Test fun locationPasteUsesTheSpecByteLimitAndCounter() {
+        var saved: Section? = null
+        show(onSave = { saved = it })
+        val location = field("Emplacement (facultatif)").performScrollTo()
+        location.performTextReplacement("é".repeat(5))
+        location.assertTextContains("é".repeat(4))
+        location.assert(hasText("8/8"))
+        compose.onNodeWithText("Écrire sur le tag").assertIsEnabled().performClick()
+        assertEquals(FieldValue.Str("é".repeat(4)), saved?.values?.get("storage_location"))
+    }
+
     @Test fun modeSwitchPreservesPendingWeight() {
         show()
         field("Poids sur la balance (g)").performTextInput("472")

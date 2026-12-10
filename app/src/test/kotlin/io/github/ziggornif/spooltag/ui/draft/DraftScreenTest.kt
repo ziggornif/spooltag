@@ -37,6 +37,21 @@ import org.robolectric.annotation.GraphicsMode
 class DraftScreenTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun packageIdShowsUtf8CounterAndIgnoresTextPastTheByteLimit() {
+        val name = "brand_specific_package_id"
+        val model = model(name to FieldValue.Str("abc"))
+        showEditor(model, DraftSection.IDENTITE)
+        val field = compose.onNodeWithText("Identifiant du conditionnement").performScrollTo()
+        field.assert(hasText("3/16"))
+
+        val full = "é".repeat(8)
+        field.performTextReplacement(full)
+        field.performTextInput("A")
+        field.assertTextContains(full)
+        field.assert(hasText("16/16"))
+        assertEquals(FieldValue.Str(full), model.draft.value.current.values[name])
+    }
+
     @Test fun temperatureBoundsApplyToUnchangedValuesAndIgnoreExtraDigits() {
         val model = model("max_print_temperature" to FieldValue.IntV(600))
         showEditor(model)
