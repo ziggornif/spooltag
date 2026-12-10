@@ -61,6 +61,53 @@ class DraftScreenTest {
         assertTrue(model.review.value.canWrite)
     }
 
+    @Test
+    @Config(qualifiers = "fr-rFR-w360dp-h720dp-night")
+    fun primaryColorPickerConfirmsCancelsAndClears() {
+        val initial = FieldValue.Rgba("12345680".hexToByteArray())
+        val red = FieldValue.Rgba("ff0000".hexToByteArray())
+        val model = model("primary_color" to initial)
+        val initialSize = checkNotNull(model.review.value.size)
+        showEditor(model, DraftSection.COULEURS)
+        val pick = compose.onNodeWithContentDescription("Choisir : Couleur principale")
+
+        pick.performClick()
+        compose.onNode(hasText("#12345680") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rouge").performClick()
+        compose.onNodeWithText("#FF0000").assertIsDisplayed()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Couleur principale").assert(hasText("#FF0000"))
+        assertEquals(red, model.draft.value.current.values["primary_color"])
+        assertEquals(initialSize - 1, model.review.value.size)
+
+        pick.performClick()
+        compose.onNodeWithContentDescription("Noir").performClick()
+        compose.onNodeWithText("Annuler").performClick()
+        compose.onNodeWithText("Couleur principale").assert(hasText("#FF0000"))
+        assertEquals(red, model.draft.value.current.values["primary_color"])
+
+        pick.performClick()
+        compose.onNodeWithText("Effacer").performClick()
+        compose.onNodeWithText("Couleur principale").assert(hasText(""))
+        assertFalse("primary_color" in model.draft.value.current.values)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h720dp-notnight")
+    fun secondaryColorPickerSupportsAccessibleSliders() {
+        val model = model()
+        showEditor(model, DraftSection.COULEURS)
+        compose.onNodeWithText("Add · Secondary color 1", substring = true).performClick()
+        compose.onNodeWithContentDescription("Pick Secondary color 1").performClick()
+        compose.onNodeWithText("#FFFFFF").assertIsDisplayed()
+        for ((label, progress) in listOf("Hue" to 240f, "Saturation" to 1f, "Brightness" to 0.5f, "Opacity" to 0.5f)) {
+            compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.SetProgress) { it(progress) }
+        }
+        compose.onNodeWithText("#00008080").assertIsDisplayed()
+        compose.onNodeWithText("OK").performClick()
+        assertEquals(FieldValue.Rgba("00008080".hexToByteArray()), model.draft.value.current.values["secondary_color_0"])
+    }
+
     @Test fun editingShowsDeviationMarker() {
         val model = model("max_print_temperature" to FieldValue.IntV(220))
         showEditor(model)

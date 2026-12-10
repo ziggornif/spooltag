@@ -12,6 +12,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
@@ -73,7 +76,7 @@ internal fun parseField(type: FieldType, text: String, locale: Locale): FieldVal
         FieldType.INT -> text.trim().removeGrouping(locale)?.toLongOrNull()?.let(FieldValue::IntV)
         FieldType.NUMBER -> number(text)?.let(FieldValue::Num)
         FieldType.COLOR_RGBA -> text.trim().takeIf(rgba::matches)?.removePrefix("#")
-            ?.let { FieldValue.Rgba(it.hexToByteArray()) }
+            ?.hexToByteArray()?.toDraftRgba()
         FieldType.COLOR_LAB -> {
             val parts = text.split(';').mapNotNull(::number)
             if (parts.size == 3 && text.count { it == ';' } == 2) {
@@ -117,6 +120,7 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
             val colors = MaterialTheme.colorScheme
             val accent = SpoolTagTheme.colors.accentText
             val digitLimit = draftFieldBounds[name]?.last?.toString()?.length
+            var pickerOpen by rememberSaveable { mutableStateOf(false) }
             OutlinedTextField(
                 value = text,
                 onValueChange = { proposed ->
@@ -146,7 +150,13 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                 },
                 leadingIcon = if (field.type == FieldType.COLOR_RGBA) ({
                     val swatch = (parseField(field.type, text, locale) as? FieldValue.Rgba)?.toSwatchColor()
-                    SpoolSwatch(swatch, size = 24.dp)
+                    val pickLabel = stringResource(R.string.color_pick, nameLabel)
+                    IconButton(
+                        onClick = { pickerOpen = true },
+                        modifier = Modifier.semantics { contentDescription = pickLabel },
+                    ) {
+                        SpoolSwatch(swatch, size = 24.dp)
+                    }
                 }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = when (field.type) {
                     FieldType.INT -> KeyboardType.Number
@@ -154,6 +164,17 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                     else -> KeyboardType.Text
                 }),
             )
+            if (pickerOpen) {
+                ColorPickerDialog(
+                    title = nameLabel,
+                    initial = value as? FieldValue.Rgba,
+                    onDismiss = { pickerOpen = false },
+                    onChange = {
+                        viewModel.set(name, it)
+                        pickerOpen = false
+                    },
+                )
+            }
         }
     }
 }
