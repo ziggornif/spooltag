@@ -41,6 +41,27 @@ class LibraryViewModelTest : SnapshotFixture() {
         }
     }
 
+    @Test fun brandFilterWithEmptyQueryShowsBrandMaterialsUntilCleared() = runTest {
+        withModel { model ->
+            val templates = model.state.value.materials
+            assertTrue(model.state.value.showsStartingTemplates)
+            assertTrue(templates.isNotEmpty())
+            assertTrue(templates.all { it.brandSlug == "spooltag-generic" })
+
+            model.filter("sunlu")
+            runCurrent()
+            val filtered = model.state.value
+            assertFalse(filtered.showsStartingTemplates)
+            assertTrue(filtered.materials.isNotEmpty())
+            assertTrue(filtered.materials.all { it.brandSlug == "sunlu" })
+
+            model.filter(null)
+            runCurrent()
+            assertTrue(model.state.value.showsStartingTemplates)
+            assertEquals(templates, model.state.value.materials)
+        }
+    }
+
     @Test fun multiplePackagesAsksChoice() = runTest {
         holder.info()
         holder.close()

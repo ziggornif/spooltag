@@ -36,7 +36,7 @@ internal data class LibraryState(
     val summaries: Map<String, LibraryResultSummary> = emptyMap(),
     val hasMoreResults: Boolean = false,
 ) {
-    val showsStartingTemplates: Boolean get() = !manual && query.isBlank()
+    val showsStartingTemplates: Boolean get() = !manual && brandSlug == null && query.isBlank()
 }
 
 private val materialNameOrder = compareBy<MaterialRow, String>(String.CASE_INSENSITIVE_ORDER) { it.displayName }
