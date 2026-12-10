@@ -131,3 +131,25 @@ Acceptance:
 - Unit tests: byte-based cap with multibyte characters (e.g. `material_name` filled with "é" stops at 31 characters = 62 bytes); `gtin` keeps 14 digits from a 16-digit paste and ignores letters.
 - Compose test: the counter shows on `brand_specific_package_id` and typing past 16 bytes is ignored.
 - Strings in EN and FR if any. `./gradlew build` green.
+
+## Task F7: library search relevance
+
+Owner feedback (2026-12-10): searching "abs+" lists 3DXTech "PC-ABS" and "ESD-ABS" first; ABS+ filaments come much later. Today `searchTokens` drops symbols ("abs+" becomes the prefix token "abs") and results are only sorted by name, so any ABS-like material matches equally. The library has `ABS+` (7), `PLA+` (57), `PETG+` (20), `PETG+CF`, `TPU+` abbreviations, and 110 names containing "ABS+".
+
+Keep the FTS prefix match for recall, then rank the matches in Kotlin before the 100-result cap (the view model already sorts all matches before taking 100). Ranking, best first:
+
+1. Abbreviation or material type equal to the whole query (case and accents folded, spaces collapsed, symbols such as `+` kept): "abs+" → `ABS+` materials.
+2. Brand name + material: the query starts or ends with the brand name and the rest equals the abbreviation or type ("prusament petg", "petg prusament").
+3. The whole query, symbols kept, appears in the name at a word start ("abs+" in "eSUN ABS+ Black", but not "PC-ABS+…" mid-word unless nothing better).
+4. Every token matches a whole word (not only a prefix) in name, abbreviation, type or brand.
+5. Other FTS prefix matches.
+
+Ties keep the current order (display name, then slug). Generic templates follow the same ranking. A selected brand filter still restricts results first.
+
+Acceptance (unit tests on the repository or the view model with the test snapshot or a small fixture):
+- "abs+": every result in rank 1 has abbreviation or type `ABS+`, and they come before any `PC-ABS` or `ESD-ABS` material.
+- "pla+": `PLA+` materials before plain `PLA`.
+- "petg": materials whose abbreviation is `PETG` before `PETG-CF` and `PCTG`.
+- "prusament petg": Prusament PETG materials first.
+- Existing search tests stay green (generic alias, accents, empty query).
+- `./gradlew build` green.
