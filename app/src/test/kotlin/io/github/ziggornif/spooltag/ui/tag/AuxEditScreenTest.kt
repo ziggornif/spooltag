@@ -90,6 +90,26 @@ class AuxEditScreenTest {
         compose.onNodeWithText("Écrire sur le tag").assertIsNotEnabled()
     }
 
+    @Test fun consumedWeightUsesActualFullWeightAndAcceptsEquality() {
+        var saved: Section? = null
+        show(onSave = { saved = it })
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Consommé"))
+            .performClick()
+        val consumed = field("Poids consommé (g)")
+        val write = compose.onNodeWithText("Écrire sur le tag")
+        consumed.performTextReplacement("-1")
+        compose.onNodeWithText("Le poids consommé ne peut pas être négatif").assertIsDisplayed()
+        write.assertIsNotEnabled()
+        consumed.performTextReplacement("1022,1")
+        compose.onNodeWithText("Le poids consommé dépasse le poids total").assertIsDisplayed()
+        write.assertIsNotEnabled()
+        consumed.performTextReplacement("1022")
+        write.assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(mapOf("consumed_weight" to FieldValue.Num(1022.0)), saved?.values)
+        }
+    }
+
     @Test fun modeSwitchPreservesPendingWeight() {
         show()
         field("Poids sur la balance (g)").performTextInput("472")

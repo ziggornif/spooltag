@@ -8,7 +8,10 @@ import io.github.ziggornif.spooltag.draft.DraftProblem
 import io.github.ziggornif.spooltag.draft.DraftSection
 import io.github.ziggornif.spooltag.draft.EXPIRATION_DATE
 import io.github.ziggornif.spooltag.draft.MANUFACTURED_DATE
+import io.github.ziggornif.spooltag.draft.PRIMARY_COLOR_LAB
 import io.github.ziggornif.spooltag.draft.TagDraft
+import io.github.ziggornif.spooltag.draft.labChromaticBounds
+import io.github.ziggornif.spooltag.draft.labLightnessBounds
 import io.github.ziggornif.spooltag.opt.section.FieldValidationException
 import io.github.ziggornif.spooltag.opt.section.SectionCodec
 import io.github.ziggornif.spooltag.opt.spec.FieldType
@@ -120,10 +123,22 @@ class DraftViewModel(
                     UiText.Res(R.string.draft_date_relation),
                 )
                 is DraftProblem.OutsideBounds -> {
-                    if (problem.field !in errors) {
-                        errors = errors + (problem.field to UiText.Res(
-                            R.string.draft_field_bounds, problem.range.first, problem.range.last,
-                            checkNotNull(fieldUnit(problem.field)),
+                    val min = UiText.UngroupedNumber(problem.range.start)
+                    val max = UiText.UngroupedNumber(problem.range.endInclusive)
+                    val unit = fieldUnit(problem.field)
+                    val message = if (unit == null) UiText.Res(R.string.draft_field_bounds_unitless, min, max)
+                    else UiText.Res(R.string.draft_field_bounds, min, max, unit)
+                    if (problem.field !in inputErrors) errors = errors + (problem.field to message)
+                    null
+                }
+                DraftProblem.OutsideLabBounds -> {
+                    if (PRIMARY_COLOR_LAB !in inputErrors) {
+                        errors = errors + (PRIMARY_COLOR_LAB to UiText.Res(
+                            R.string.draft_lab_bounds,
+                            UiText.UngroupedNumber(labLightnessBounds.start),
+                            UiText.UngroupedNumber(labLightnessBounds.endInclusive),
+                            UiText.UngroupedNumber(labChromaticBounds.start),
+                            UiText.UngroupedNumber(labChromaticBounds.endInclusive),
                         ))
                     }
                     null

@@ -48,7 +48,9 @@
     <string name="draft_no_properties">None</string>
     <string name="draft_nozzle_summary">Nozzle %1$s</string>
     <string name="draft_out_of_range">Value out of range</string>
-    <string name="draft_field_bounds">Between %1$d and %2$d %3$s</string>
+    <string name="draft_field_bounds">Between %1$s and %2$s %3$s</string>
+    <string name="draft_field_bounds_unitless">Between %1$s and %2$s</string>
+    <string name="draft_lab_bounds">L*: %1$s to %2$s. a* and b*: %3$s to %4$s.</string>
     <string name="draft_range_relation">%1$s (%2$s) must be ≤ %3$s (%4$s)</string>
     <string name="draft_required_field">Required field missing: %1$s</string>
     <string name="draft_reset">Reset</string>
@@ -380,6 +382,7 @@
     <string name="tag_collapsed">Collapsed</string>
     <string name="tag_consumed">Consumed</string>
     <string name="tag_consumed_negative">Consumed weight cannot be negative</string>
+    <string name="tag_consumed_exceeds_total">Consumed weight exceeds total weight</string>
     <string name="tag_consumed_weight_input">Consumed weight (g)</string>
     <string name="tag_empty_spool">Empty spool</string>
     <string name="tag_estimated_length">About %1$s of filament</string>

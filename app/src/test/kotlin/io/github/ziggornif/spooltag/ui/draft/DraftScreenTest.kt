@@ -65,6 +65,23 @@ class DraftScreenTest {
         assertTrue(model.review.value.canWrite)
     }
 
+    @Test fun densityCapsIntegerDigitsAndKeepsFrenchDecimals() {
+        val model = model("density" to FieldValue.Num(0.09))
+        showEditor(model, DraftSection.PHYSIQUE)
+        val density = compose.onNodeWithText("Densité (g/cm³)")
+        density.assert(hasText("Entre 0,1 et 10 g/cm³"))
+        compose.onNodeWithText("Valider").assertIsNotEnabled()
+
+        density.performTextReplacement("10,1")
+        density.assert(hasText("Entre 0,1 et 10 g/cm³"))
+        density.performTextReplacement("100,1")
+        density.assertTextContains("10,1")
+        density.performTextReplacement("1,234")
+        density.assertTextContains("1,234")
+        compose.onNodeWithText("Valider").assertIsEnabled()
+        assertEquals(FieldValue.Num(1.234), model.draft.value.current.values["density"])
+    }
+
     @Test fun manufacturingDatePickerDisablesTomorrow() {
         val tomorrow = LocalDate.now().plusDays(1)
         val timestamp = utcTimestamp(tomorrow)

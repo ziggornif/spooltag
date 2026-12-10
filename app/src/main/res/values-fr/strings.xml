@@ -50,7 +50,9 @@
     <string name="draft_no_properties">Aucune</string>
     <string name="draft_nozzle_summary">Buse %1$s</string>
     <string name="draft_out_of_range">Valeur hors limites</string>
-    <string name="draft_field_bounds">Entre %1$d et %2$d %3$s</string>
+    <string name="draft_field_bounds">Entre %1$s et %2$s %3$s</string>
+    <string name="draft_field_bounds_unitless">Entre %1$s et %2$s</string>
+    <string name="draft_lab_bounds">L* : %1$s à %2$s. a* et b* : %3$s à %4$s.</string>
     <string name="draft_range_relation">%1$s (%2$s) doit être ≤ %3$s (%4$s)</string>
     <string name="draft_required_field">Champ obligatoire manquant : %1$s</string>
     <string name="draft_reset">Rétablir</string>
@@ -392,6 +394,7 @@
     <string name="tag_collapsed">Réduit</string>
     <string name="tag_consumed">Consommé</string>
     <string name="tag_consumed_negative">Le poids consommé ne peut pas être négatif</string>
+    <string name="tag_consumed_exceeds_total">Le poids consommé dépasse le poids total</string>
     <string name="tag_consumed_weight_input">Poids consommé (g)</string>
     <string name="tag_empty_spool">Bobine vide</string>
     <string name="tag_estimated_length">Environ %1$s de filament</string>

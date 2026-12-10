@@ -3,6 +3,7 @@ package io.github.ziggornif.spooltag.draft
 import io.github.ziggornif.spooltag.opt.container.OptRecord
 import io.github.ziggornif.spooltag.opt.container.TagImage
 import io.github.ziggornif.spooltag.opt.section.Section
+import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
 import io.github.ziggornif.spooltag.opt.spec.SpecConfig
 import java.time.Instant
@@ -36,7 +37,66 @@ class TagDraftTest {
     @Test
     fun otherIntegersRemainUnbounded() {
         assertBounds("gtin", 1234567890123, null)
-        assertBounds("hardness_shore_a", 9999, null)
+    }
+
+    @Test
+    fun measurementBoundsAreInclusive() {
+        val spec = SpecConfig.bundled()
+        val ranges = mapOf(
+            "nominal_netto_full_weight" to 1.0..20_000.0,
+            "actual_netto_full_weight" to 1.0..20_000.0,
+            "empty_container_weight" to 1.0..5_000.0,
+            "nominal_full_length" to 1.0..10_000_000.0,
+            "actual_full_length" to 1.0..10_000_000.0,
+            "container_width" to 1.0..1_000.0,
+            "container_outer_diameter" to 1.0..1_000.0,
+            "container_inner_diameter" to 1.0..1_000.0,
+            "container_hole_diameter" to 1.0..1_000.0,
+            "density" to 0.1..10.0,
+            "filament_diameter" to 1.0..5.0,
+            "min_nozzle_diameter" to 0.1..5.0,
+            "hardness_shore_a" to 0.0..100.0,
+            "hardness_shore_d" to 0.0..100.0,
+            "transmission_distance" to 0.1..100.0,
+        )
+        for ((field, range) in ranges) {
+            val integer = spec.main.byName(field)?.type == FieldType.INT
+            val step = if (integer) 1.0 else 0.01
+            for (value in listOf(range.start, range.endInclusive, range.start - step, range.endInclusive + step)) {
+                val fieldValue = if (integer) FieldValue.IntV(value.toLong()) else FieldValue.Num(value)
+                val problems = draft("material_class" to FieldValue.EnumV(0), field to fieldValue).problems(spec)
+                val expected = if (value in range) emptyList() else listOf(DraftProblem.OutsideBounds(field, range))
+                assertEquals("$field = $value", expected, problems)
+            }
+        }
+    }
+
+    @Test
+    fun labComponentsHaveIndependentInclusiveBounds() {
+        val spec = SpecConfig.bundled()
+        val cases = listOf(
+            (0.0..100.0) to { v: Double -> FieldValue.Lab(v, 0.0, 0.0) },
+            (-150.0..150.0) to { v: Double -> FieldValue.Lab(50.0, v, 0.0) },
+            (-150.0..150.0) to { v: Double -> FieldValue.Lab(50.0, 0.0, v) },
+        )
+        for ((range, makeLab) in cases) {
+            for (value in listOf(range.start, range.endInclusive, range.start - 0.01, range.endInclusive + 0.01)) {
+                val lab = makeLab(value)
+                val problems = draft("material_class" to FieldValue.EnumV(0), PRIMARY_COLOR_LAB to lab).problems(spec)
+                val expected = if (value in range) emptyList() else listOf(DraftProblem.OutsideLabBounds)
+                assertEquals(lab.toString(), expected, problems)
+            }
+        }
+    }
+
+    @Test
+    fun consumedWeightMustBeNonnegativeAndAtMostFullWeightIfKnown() {
+        assertEquals(ConsumedWeightProblem.NEGATIVE, consumedWeightProblem(-0.01, 1022.0))
+        assertEquals(ConsumedWeightProblem.ABOVE_FULL_WEIGHT, consumedWeightProblem(1022.01, 1022.0))
+        assertEquals(null, consumedWeightProblem(1022.0, 1022.0))
+        assertEquals(null, consumedWeightProblem(0.0, 1022.0))
+        assertEquals(ConsumedWeightProblem.NEGATIVE, consumedWeightProblem(-0.01, null))
+        assertEquals(null, consumedWeightProblem(1022.01, null))
     }
 
     @Test
@@ -45,10 +105,12 @@ class TagDraftTest {
         val section = draft(
             "material_class" to FieldValue.EnumV(0),
             "max_print_temperature" to FieldValue.IntV(600),
+            "density" to FieldValue.Num(11.0),
         ).current
         val blank = OptRecord.parse(TagImage.initialize(spec, 312, 32), spec)
         val decoded = OptRecord.parse(blank.withMain(section).image, spec).readMain().section
         assertEquals(FieldValue.IntV(600), decoded.values["max_print_temperature"])
+        assertEquals(FieldValue.Num(11.0), decoded.values["density"])
     }
 
     @Test
@@ -100,7 +162,7 @@ class TagDraftTest {
         val draft = draft("material_class" to FieldValue.EnumV(0), field to FieldValue.IntV(value))
         assertEquals(
             "$field = $value",
-            listOfNotNull(expected?.let { DraftProblem.OutsideBounds(field, it) }),
+            listOfNotNull(expected?.let { DraftProblem.OutsideBounds(field, it.first.toDouble()..it.last.toDouble()) }),
             draft.problems(SpecConfig.bundled()),
         )
     }

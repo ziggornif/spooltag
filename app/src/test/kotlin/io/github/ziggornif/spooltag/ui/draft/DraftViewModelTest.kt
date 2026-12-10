@@ -39,15 +39,19 @@ class DraftViewModelTest : SnapshotFixture() {
         }
     }
 
-    @Test fun allSnapshotMaterialsPassDraftBounds() {
+    @Test fun allSnapshotMaterialsAndPackagesPassDraftBounds() {
         val spec = SpecConfig.bundled()
         val materials = repository.materials(null, "", limit = Int.MAX_VALUE)
         val brands = repository.brands("").associateBy { it.slug }
         assertTrue(materials.isNotEmpty())
+        val packages = materials.associate { it.slug to repository.packages(it.slug) }
+        assertTrue(packages.values.any { it.isNotEmpty() })
         for (material in materials) {
-            for (pkg in listOf(null) + repository.packages(material.slug)) {
+            for (pkg in listOf(null) + packages.getValue(material.slug)) {
                 val section = DraftMapper.toSection(material, pkg, brands.getValue(material.brandSlug).name, spec)
-                val errors = TagDraft(section, section).problems(spec).filterIsInstance<DraftProblem.OutsideBounds>()
+                val errors = TagDraft(section, section).problems(spec).filter {
+                    it is DraftProblem.OutsideBounds || it == DraftProblem.OutsideLabBounds
+                }
                 assertTrue("${material.slug} / ${pkg?.slug}: $errors", errors.isEmpty())
             }
         }

@@ -61,11 +61,20 @@ data class TagDraft(
             SanityCheck.check(current).map { (min, max) ->
                 DraftProblem.InvalidRange(min, relationValue(min), max, relationValue(max))
             } + draftFieldBounds.mapNotNull { (name, range) ->
-                val value = current.values[name] as? FieldValue.IntV
-                if (value != null && value.value !in range.first.toLong()..range.last.toLong()) {
-                    DraftProblem.OutsideBounds(name, range)
-                } else null
-            } + dateProblems(today)
+                val value = when (val field = current.values[name]) {
+                    is FieldValue.IntV -> field.value.toDouble()
+                    is FieldValue.Num -> field.value
+                    else -> null
+                }
+                if (value != null && value !in range) DraftProblem.OutsideBounds(name, range) else null
+            } + listOfNotNull(labProblem()) + dateProblems(today)
+
+    private fun labProblem(): DraftProblem? {
+        val lab = current.values[PRIMARY_COLOR_LAB] as? FieldValue.Lab ?: return null
+        return DraftProblem.OutsideLabBounds.takeIf {
+            lab.l !in labLightnessBounds || lab.a !in labChromaticBounds || lab.b !in labChromaticBounds
+        }
+    }
 
     internal fun utcDay(name: String): LocalDate? =
         (current.values[name] as? FieldValue.Timestamp)?.utcDay()
@@ -92,7 +101,8 @@ data class TagDraft(
 internal sealed interface DraftProblem {
     data object FutureManufacture : DraftProblem
     data object ExpirationBeforeManufacture : DraftProblem
-    data class OutsideBounds(val field: String, val range: IntRange) : DraftProblem
+    data object OutsideLabBounds : DraftProblem
+    data class OutsideBounds(val field: String, val range: ClosedFloatingPointRange<Double>) : DraftProblem
     data class MissingRequired(val field: String) : DraftProblem
     data class InvalidRange(val min: String, val minValue: String, val max: String, val maxValue: String) : DraftProblem
 }

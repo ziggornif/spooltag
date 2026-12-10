@@ -26,6 +26,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.ziggornif.spooltag.draft.ConsumedWeightProblem
+import io.github.ziggornif.spooltag.draft.consumedWeightProblem
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.nfc.TagContent
 import io.github.ziggornif.spooltag.opt.section.Section
@@ -80,19 +82,32 @@ internal fun AuxEditScreen(content: TagContent, spec: SpecConfig, onSave: (Secti
     }?.let { formatNumber(it, locale) }.orEmpty()
     val activeInput = weightInput?.takeUnless { it.isBlank() && carriedConsumed == null }
     val input = activeInput?.let { parseWeight(it, locale) }
-    val consumed = if (activeInput == null) carriedConsumed else when (mode) {
-        WeightMode.WEIGH -> if (total != null && tare != null && input != null) total - (input - tare) else null
-        WeightMode.REMAINING -> if (total != null && input != null) total - input else null
-        WeightMode.CONSUMED -> input
+    val measuredRemaining = when (mode) {
+        WeightMode.WEIGH -> if (tare != null && input != null) input - tare else null
+        WeightMode.REMAINING -> input
+        WeightMode.CONSUMED -> null
     }
-    val remaining = total?.minus(consumed ?: 0.0)?.takeIf { consumed != null || activeInput == null }
+    val consumed = when {
+        activeInput == null -> carriedConsumed
+        mode == WeightMode.CONSUMED -> input
+        total != null && measuredRemaining != null -> total - measuredRemaining
+        else -> null
+    }
+    val remaining = measuredRemaining ?: total?.minus(consumed ?: 0.0)
+        ?.takeIf { consumed != null || activeInput == null }
     val tareError = mode == WeightMode.WEIGH && knownTare == null && tare == null &&
         (tareInput.isNotBlank() || !weightInput.isNullOrBlank())
+    val consumedProblem = consumed?.let { consumedWeightProblem(it, total) }
     val weightError = when {
-        activeInput != null && input == null -> stringResource(R.string.tag_invalid_weight)
-        remaining != null && remaining < 0 -> stringResource(R.string.tag_remaining_negative)
-        remaining != null && remaining > total -> stringResource(R.string.tag_remaining_exceeds_total)
-        consumed != null && consumed < 0 -> stringResource(R.string.tag_consumed_negative)
+        activeInput != null && input == null || consumedProblem == ConsumedWeightProblem.NON_FINITE ->
+            stringResource(R.string.tag_invalid_weight)
+        mode != WeightMode.CONSUMED && remaining != null && remaining < 0 ->
+            stringResource(R.string.tag_remaining_negative)
+        mode != WeightMode.CONSUMED && remaining != null && total != null && remaining > total ->
+            stringResource(R.string.tag_remaining_exceeds_total)
+        consumedProblem == ConsumedWeightProblem.NEGATIVE -> stringResource(R.string.tag_consumed_negative)
+        consumedProblem == ConsumedWeightProblem.ABOVE_FULL_WEIGHT ->
+            stringResource(R.string.tag_consumed_exceeds_total)
         else -> null
     }
 

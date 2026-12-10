@@ -40,8 +40,11 @@ import androidx.compose.ui.unit.dp
 import io.github.ziggornif.spooltag.R
 import io.github.ziggornif.spooltag.draft.EXPIRATION_DATE
 import io.github.ziggornif.spooltag.draft.MANUFACTURED_DATE
-import io.github.ziggornif.spooltag.draft.utcDay
+import io.github.ziggornif.spooltag.draft.PRIMARY_COLOR_LAB
 import io.github.ziggornif.spooltag.draft.draftFieldBounds
+import io.github.ziggornif.spooltag.draft.labChromaticBounds
+import io.github.ziggornif.spooltag.draft.labLightnessBounds
+import io.github.ziggornif.spooltag.draft.utcDay
 import io.github.ziggornif.spooltag.opt.spec.FieldDef
 import io.github.ziggornif.spooltag.opt.spec.FieldType
 import io.github.ziggornif.spooltag.opt.spec.FieldValue
@@ -65,6 +68,27 @@ internal fun filterRgbaInput(text: String): String =
     (if (text.startsWith('#')) "#" else "") +
         text.asSequence().filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
             .take(8).joinToString("")
+
+private fun acceptsMeasurementInput(
+    previous: String,
+    proposed: String,
+    limit: Int,
+    decimal: Boolean,
+    decimalSeparator: Char,
+): Boolean {
+    fun integerDigits(text: String): Int {
+        val integer = if (decimal) text.substringBefore(decimalSeparator).substringBefore('.')
+            .substringBefore('e').substringBefore('E') else text
+        return integer.count(Char::isDigit)
+    }
+
+    val digits = integerDigits(proposed)
+    // Keep existing values editable, including tags with longer numbers.
+    return digits <= limit || digits <= integerDigits(previous)
+}
+
+private val labDigitLimits = listOf(labLightnessBounds, labChromaticBounds, labChromaticBounds)
+    .map { it.endInclusive.toInt().toString().length }
 
 internal fun dateFormat(locale: Locale, zone: ZoneId = ZoneOffset.UTC): DateTimeFormatter {
     val formatter = if (locale.language == "fr") DateTimeFormatter.ofPattern("dd/MM/uuuu", locale)
@@ -143,16 +167,27 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
                 ?: value?.let { field.display(it, locale, resources) }.orEmpty()
             val colors = MaterialTheme.colorScheme
             val accent = SpoolTagTheme.colors.accentText
-            val digitLimit = draftFieldBounds[name]?.last?.toString()?.length
+            val digitLimit = draftFieldBounds[name]?.endInclusive?.toInt()?.toString()?.length
             var pickerOpen by rememberSaveable { mutableStateOf(false) }
             OutlinedTextField(
                 value = text,
                 onValueChange = { proposed ->
-                    val digits = proposed.count(Char::isDigit)
-                    // Existing tags can have longer values. Allow deleting digits from them.
-                    if (digitLimit == null || digits <= digitLimit || digits < text.count(Char::isDigit)) {
-                        viewModel.editText(name, proposed, locale)
+                    val decimalSeparator = if (locale.language == "fr") ',' else '.'
+                    val accepted = when {
+                        name == PRIMARY_COLOR_LAB -> {
+                            val before = text.split(';')
+                            proposed.split(';').take(labDigitLimits.size).withIndex().all { (index, part) ->
+                                acceptsMeasurementInput(
+                                    before.getOrElse(index) { "" }, part, labDigitLimits[index], true, decimalSeparator,
+                                )
+                            }
+                        }
+                        digitLimit != null -> acceptsMeasurementInput(
+                            text, proposed, digitLimit, field.type == FieldType.NUMBER, decimalSeparator,
+                        )
+                        else -> true
                     }
+                    if (accepted) viewModel.editText(name, proposed, locale)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(title) },
