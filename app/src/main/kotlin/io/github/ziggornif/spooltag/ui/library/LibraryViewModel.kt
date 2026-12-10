@@ -115,8 +115,12 @@ class LibraryViewModel(
                     val matchingBrands = if (request.query.isBlank()) emptyList() else repository.brands(request.query)
                     val names = allBrands.associate { it.slug to it.name }
                     val brand = if (request.showsStartingTemplates || request.manual) GENERIC_BRAND_SLUG else request.brandSlug
-                    // The repository sorts raw names, so the display order must be applied before the cap.
-                    val matches = repository.materials(brand, request.query, Int.MAX_VALUE).sortedWith(materialNameOrder)
+                    val relevance = MaterialSearchRelevance(request.query, names)
+                    val matches = repository.materials(brand, request.query, Int.MAX_VALUE)
+                        .map { it to relevance.rank(it) }
+                        .sortedWith(compareBy<Pair<MaterialRow, Int>> { it.second }
+                            .thenBy(materialNameOrder) { it.first })
+                        .map { it.first }
                     val materials = matches.take(RESULT_LIMIT)
                     val packages = repository.packageFields(materials.map { it.slug })
                     request.copy(

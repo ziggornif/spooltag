@@ -33,6 +33,24 @@ import org.robolectric.annotation.Config
 class LibraryScreenTest : SnapshotFixture() {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun absPlusMatchIsVisibleAtTheTopOfCappedResults() {
+        holder.addSearchMaterials(
+            List(100) { SearchMaterial("pc-abs-$it", "A PC-ABS $it", "ABS", "PC-ABS") } +
+                SearchMaterial("abs-plus", "Z ABS+ Black", "ABS", "ABS+"),
+        )
+        val model = LibraryViewModel(repository, Dispatchers.Unconfined, initialQuery = "abs+")
+        var selected: String? = null
+        compose.setContent {
+            SpoolTagTheme { LibraryScreen(model, onBack = {}) { slug, _ -> selected = slug } }
+        }
+
+        compose.waitUntil(5_000) { !model.state.value.loading }
+        assertEquals("abs-plus", model.state.value.materials.first().slug)
+        assertTrue(model.state.value.hasMoreResults)
+        compose.onNodeWithText("Z ABS+ Black").assertIsDisplayed().performClick()
+        assertEquals("abs-plus", compose.runOnIdle { selected })
+    }
+
     @Test
     @Config(qualifiers = "en-rUS-w480dp-h800dp")
     fun genericNamesShowEnglishOnAnExistingSnapshot() {

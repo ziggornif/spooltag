@@ -24,6 +24,76 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class LibraryViewModelTest : SnapshotFixture() {
+    @Test fun absPlusRanksExactMatchesBeforeCompoundsAndBeforeTheCap() = runTest {
+        holder.addSearchMaterials(
+            List(100) { SearchMaterial("pc-abs-$it", "A PC-ABS+ $it", "ABS", "PC-ABS") } +
+                listOf(
+                    SearchMaterial("esd-abs", "A ESD-ABS", "ABS", "ESD-ABS"),
+                    SearchMaterial("prefix-only", "A Absurd", "PLA"),
+                    SearchMaterial("name-match", "Y ABS+ Black", "ABS"),
+                    SearchMaterial("exact-b", "« Z Black ABS+ »", "ABS", "ABS+"),
+                    SearchMaterial("exact-a", "Z Black ABS+", "ABS+"),
+                ),
+        )
+        withModel { model ->
+            searchAndSettle(model, "abs+")
+            val ranked = model.state.value
+            assertEquals(100, ranked.materials.size)
+            assertTrue(ranked.hasMoreResults)
+            assertEquals(listOf("exact-a", "exact-b", "name-match"), ranked.materials.take(3).map { it.slug })
+            assertTrue(ranked.materials.take(2).all { it.abbreviation == "ABS+" || it.type == "ABS+" })
+            assertTrue(ranked.materials.drop(2).none { it.abbreviation == "ABS+" || it.type == "ABS+" })
+            assertTrue(ranked.materials.any { it.abbreviation == "PC-ABS" })
+            assertTrue(ranked.materials.any { it.abbreviation == "ESD-ABS" })
+            assertTrue(ranked.materials.none { it.slug == "prefix-only" })
+        }
+    }
+
+    @Test fun plaPlusRanksAheadOfPlainPla() = runTest {
+        holder.addSearchMaterials(listOf(
+            SearchMaterial("plain-pla", "A PLA Black", "PLA"),
+            SearchMaterial("pla-plus", "Z PLA+ Black", "PLA", "PLA+"),
+        ))
+        withModel { model ->
+            searchAndSettle(model, "pla+")
+            val slugs = model.state.value.materials.map { it.slug }
+            assertEquals("pla-plus", slugs.first())
+            assertTrue("plain-pla" in slugs)
+        }
+    }
+
+    @Test fun petgRanksExactAbbreviationAheadOfPetgCfAndPctg() = runTest {
+        holder.addSearchMaterials(listOf(
+            SearchMaterial("petg-cf", "A PETG-CF", "PETG_CF", "PETG-CF"),
+            SearchMaterial("pctg", "A PETG alternative", "PCTG"),
+            SearchMaterial("petg-exact", "Z PETG", "PETG"),
+        ))
+        withModel { model ->
+            searchAndSettle(model, "petg")
+            val slugs = model.state.value.materials.map { it.slug }
+            assertTrue("petg-cf" in slugs && "pctg" in slugs)
+            assertTrue(slugs.indexOf("petg-exact") in 0 until slugs.indexOf("petg-cf"))
+            assertTrue(slugs.indexOf("petg-exact") < slugs.indexOf("pctg"))
+        }
+    }
+
+    @Test fun brandAndMaterialRankFirstInEitherOrderAndRespectBrandFilter() = runTest {
+        holder.addSearchMaterials(listOf(
+            SearchMaterial("petg-brand", "Z Orange", "PETG", brand = "prusament"),
+            SearchMaterial("other-petg", "A Prusament PETG Alternative", "PETG"),
+        ))
+        withModel { model ->
+            for (query in listOf("prusament petg", " PETG   Prusamént ")) {
+                searchAndSettle(model, query)
+                assertEquals("petg-brand", model.state.value.materials.first().slug)
+                assertTrue(model.state.value.materials.any { it.slug == "other-petg" })
+            }
+            model.filter("sunlu")
+            runCurrent()
+            assertEquals(listOf("other-petg"), model.state.value.materials.map { it.slug })
+        }
+    }
+
     @Test fun searchDebouncesAndFilters() = runTest {
         withModel { model ->
             val original = model.state.value.materials
@@ -121,6 +191,12 @@ class LibraryViewModelTest : SnapshotFixture() {
             assertEquals(io.github.ziggornif.spooltag.opt.spec.FieldValue.Str("« Zebra »"),
                 draft.current.values["material_name"])
         }
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.searchAndSettle(model: LibraryViewModel, query: String) {
+        model.search(query)
+        advanceTimeBy(200)
+        runCurrent()
     }
 
     private fun kotlinx.coroutines.test.TestScope.withModel(block: (LibraryViewModel) -> Unit) {

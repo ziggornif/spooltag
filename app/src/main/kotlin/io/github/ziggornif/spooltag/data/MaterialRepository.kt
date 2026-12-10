@@ -118,6 +118,6 @@ private fun Cursor.materialRow() = MaterialRow(
 private val word = Regex("[\\p{L}\\p{N}\\p{Co}]+")
 private fun ftsPrefixQuery(tokens: List<String>): String = tokens.joinToString(" ") { "\"$it*\"" }
 private val combiningMark = Regex("\\p{M}+")
-private fun searchTokens(query: String): List<String> = word.findAll(query).map { it.value }.toList()
-private fun String.folded(): String =
+internal fun searchTokens(query: String): List<String> = word.findAll(query).map { it.value }.toList()
+internal fun String.folded(): String =
     Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(combiningMark, "")
