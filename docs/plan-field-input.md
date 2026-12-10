@@ -100,3 +100,18 @@ Acceptance:
 - Unit test: every material and package in the bundled test snapshot passes all bounds.
 - Unit test: consumed weight above the full weight, or negative, is refused; equal to the full weight is accepted.
 - Strings in EN and FR. `./gradlew build` green.
+
+## Task F5: country picker
+
+Owner feedback (2026-12-10): `country_of_origin` is a two-letter ISO 3166-1 alpha-2 code (spec `max_length: 2`), but the free text field does not say so.
+
+- Replace the text field with a picker button showing the selected country as "Czechia (CZ)" / "Tchéquie (CZ)", or "Choose" when empty.
+- The picker is a dialog with a search field and a list of countries: names from `Locale.getISOCountries()` displayed with `Locale("", code).getDisplayCountry(uiLocale)`, sorted by name in the UI language, each row showing the name and the code. Search matches the localized name, the English name and the code, ignoring case and accents. Plus a Clear action.
+- The value written is the uppercase code.
+- A tag holding a code that is not in the ISO list (or lowercase) is still read and shown as its raw value in the button; picking a country replaces it.
+- No new dependency. Strings in EN and FR.
+
+Acceptance:
+- Unit tests: list contains `CZ` and `FR`; search "tch", "czech" and "cz" find Czechia in French; "etats" finds États-Unis; picking writes `"CZ"`.
+- Compose test: open the picker, search, pick, the button shows the country and the draft holds the code; Clear removes it.
+- `./gradlew build` green.
