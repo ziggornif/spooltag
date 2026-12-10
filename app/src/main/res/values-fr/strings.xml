@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="country_search">Rechercher un pays</string>
+    <string name="country_name_with_code">%1$s (%2$s)</string>
     <string name="app_name">SpoolTag</string>
 
     <string name="common_add_action">+ %1$s</string>

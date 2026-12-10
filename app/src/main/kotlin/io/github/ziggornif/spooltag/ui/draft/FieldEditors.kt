@@ -147,6 +147,11 @@ internal fun FieldEditor(field: FieldDef, review: DraftReview, viewModel: DraftV
     val unit = fieldUnit(name)
     val nameLabel = fieldName(name)
     val title = shortTitle ?: unit?.let { stringResource(R.string.field_label_with_unit, nameLabel, it) } ?: nameLabel
+    if (name == "country_of_origin") {
+        CountryEditor(value as? FieldValue.Str, title) { viewModel.set(name, it) }
+        review.fieldErrors[name]?.let { DraftError(it.asString()) }
+        return
+    }
     when (field.type) {
         FieldType.ENUM, FieldType.ENUM_ARRAY -> EnumEditor(field, value, title) { viewModel.set(name, it) }
         FieldType.TIMESTAMP -> {
