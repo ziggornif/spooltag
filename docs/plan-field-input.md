@@ -115,3 +115,19 @@ Acceptance:
 - Unit tests: list contains `CZ` and `FR`; search "tch", "czech" and "cz" find Czechia in French; "etats" finds États-Unis; picking writes `"CZ"`.
 - Compose test: open the picker, search, pick, the button shows the country and the draft holds the code; Clear removes it.
 - `./gradlew build` green.
+
+## Task F6: length limits on identifiers and text
+
+Owner feedback (2026-12-10): GTIN and the brand identifiers accept unlimited input.
+
+The spec gives a `max_length` (UTF-8 bytes, already enforced by `SectionCodec` at encode time, which today only surfaces as a late "Value out of range" error):
+`brand_specific_instance_id`, `brand_specific_package_id`, `brand_specific_material_id` 16; `material_name` 63; `material_abbreviation` 7; `brand_name` 31; `primary_color_ral` 16; aux `workgroup`, `general_purpose_range_user`, `storage_location` 8; `purchase_currency` 3.
+
+- Every editable string field with a `max_length` caps input at that many UTF-8 bytes (typed or pasted text is cut at the last whole character that fits) and shows a counter "12/16" as supporting text. Read the limit from the spec config (`FieldDef.maxLength`), no duplicated table.
+- `gtin` (spec `int`, GTIN-8/12/13/14): digits only, at most 14. No check-digit validation: 7 entries of the material library have a wrong check digit and must stay writable.
+- Reading a tag never fails on these rules (the codec already rejects over-long values only when writing).
+
+Acceptance:
+- Unit tests: byte-based cap with multibyte characters (e.g. `material_name` filled with "é" stops at 31 characters = 62 bytes); `gtin` keeps 14 digits from a 16-digit paste and ignores letters.
+- Compose test: the counter shows on `brand_specific_package_id` and typing past 16 bytes is ignored.
+- Strings in EN and FR if any. `./gradlew build` green.
